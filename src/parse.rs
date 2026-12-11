@@ -84,7 +84,16 @@ pub struct Target {
     suite_start: usize,
     /// Names before a cargo hint changed them, for when the hint was test
     /// output.
-    before_hint: Option<(Option<String>, bool, String, Option<String>)>,
+    before_hint: Option<Names>,
+}
+
+/// The names of a target that a cargo hint can change.
+#[derive(Debug)]
+struct Names {
+    package: Option<String>,
+    package_known: bool,
+    label: String,
+    selector: Option<String>,
 }
 
 impl Target {
@@ -171,12 +180,12 @@ impl Target {
 
     /// Use the target name from a cargo hint, for example "--test my-api".
     fn name_from_hint(&mut self, args: &str) {
-        self.before_hint = Some((
-            self.package.clone(),
-            self.package_known,
-            self.label.clone(),
-            self.selector.clone(),
-        ));
+        self.before_hint = Some(Names {
+            package: self.package.clone(),
+            package_known: self.package_known,
+            label: self.label.clone(),
+            selector: self.selector.clone(),
+        });
         let (package, selector) = split_package(args);
         // With cargo -q, doc suites with no header can come from more than
         // one package. Then the hint's package is only right for the last.
@@ -610,11 +619,11 @@ impl Parser {
         target.cargo_failed = false;
         target.rerun = None;
         target.exit_reason = None;
-        if let Some((package, known, label, selector)) = target.before_hint.take() {
-            target.package = package;
-            target.package_known = known;
-            target.label = label;
-            target.selector = selector;
+        if let Some(names) = target.before_hint.take() {
+            target.package = names.package;
+            target.package_known = names.package_known;
+            target.label = names.label;
+            target.selector = names.selector;
         }
         self.doc_continues = target.is_doc();
         // Cargo lines since the suite end were test output too.
