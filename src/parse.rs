@@ -441,7 +441,7 @@ impl Parser {
 
     fn event(&mut self, event: Event, text: &str) -> Option<usize> {
         match event {
-            Event::Suite(suite) if suite.event == "started" => {
+            Event::Suite(suite) if suite.event == SuiteKind::Started => {
                 // A suite starts only when no test binary runs. Otherwise
                 // this is test output.
                 if self.open.is_some() {
@@ -502,7 +502,7 @@ impl Parser {
                 self.open = None;
                 target.finished = true;
                 target.suites.push(Suite {
-                    failed: suite.event == "failed",
+                    failed: suite.event == SuiteKind::Failed,
                     filtered_out: suite.filtered_out.unwrap_or(0),
                     elapsed: suite.exec_time,
                 });
@@ -531,8 +531,8 @@ impl Parser {
                     self.reopen(index);
                 }
                 let target = &mut self.report.targets[self.open?];
-                let status = match event.event.as_str() {
-                    "started" => {
+                let status = match event.event {
+                    TestKind::Started => {
                         // A test can print a copy of its own start event.
                         let running = |t: &Test| t.name == event.name && t.status == Status::Abort;
                         if target.tests.iter().any(running) {
@@ -547,11 +547,11 @@ impl Parser {
                         });
                         return None;
                     }
-                    "ok" => Status::Pass,
-                    "failed" => Status::Fail,
-                    "ignored" => Status::Skip,
+                    TestKind::Ok => Status::Pass,
+                    TestKind::Failed => Status::Fail,
+                    TestKind::Ignored => Status::Skip,
                     // For example "timeout", a warning for a slow test.
-                    _ => return None,
+                    TestKind::Other => return None,
                 };
                 let output = [event.stdout, event.message, event.reason]
                     .into_iter()
@@ -668,9 +668,20 @@ struct BenchEvent {
     median: f64,
 }
 
+/// The "event" field of a suite event.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum SuiteKind {
+    Started,
+    Ok,
+    Failed,
+    #[serde(other)]
+    Other,
+}
+
 #[derive(Debug, Deserialize)]
 struct SuiteEvent {
-    event: String,
+    event: SuiteKind,
     test_count: Option<u64>,
     passed: Option<u64>,
     failed: Option<u64>,
@@ -680,9 +691,22 @@ struct SuiteEvent {
     exec_time: Option<f64>,
 }
 
+/// The "event" field of a test event.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TestKind {
+    Started,
+    Ok,
+    Failed,
+    Ignored,
+    /// For example "timeout".
+    #[serde(other)]
+    Other,
+}
+
 #[derive(Debug, Deserialize)]
 struct TestEvent {
-    event: String,
+    event: TestKind,
     name: String,
     exec_time: Option<f64>,
     stdout: Option<String>,
@@ -1354,6 +1378,21 @@ error: doctest failed, to rerun pass `-p alpha --doc`
 "#;
         let report = parse(input);
         assert_eq!(report.targets[0].tests[0].output, "time limit exceeded");
+    }
+
+    #[test]
+    fn timeout_warning_is_not_a_result_or_output() {
+        let input = r#"{ "type": "suite", "event": "started", "test_count": 1 }
+{ "type": "test", "event": "started", "name": "slow" }
+{ "type": "test", "event": "timeout", "name": "slow" }
+{ "type": "test", "event": "ok", "name": "slow" }
+{ "type": "suite", "event": "ok", "passed": 1, "failed": 0 }
+"#;
+        let report = parse(input);
+        let target = &report.targets[0];
+        assert_eq!(target.tests.len(), 1);
+        assert_eq!(target.tests[0].status, Status::Pass);
+        assert!(target.output.is_empty(), "{:?}", target.output);
     }
 
     #[test]
