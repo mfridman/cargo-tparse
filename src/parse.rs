@@ -20,8 +20,8 @@
 //!
 //! - Cargo says "unittests" for lib and bin targets. The source path is
 //!   relative to the package. Newer cargo puts binaries in
-//!   ".../build/<package>/<hash>/out/<crate>-<hash>", so the path gives the
-//!   package. Older cargo puts them in ".../deps/<crate>-<hash>", with no
+//!   `.../build/<package>/<hash>/out/<crate>-<hash>`, so the path gives the
+//!   package. Older cargo puts them in `.../deps/<crate>-<hash>`, with no
 //!   package. Then the package module guesses it.
 //! - A crate name has `_` where the target name can have `-`, and cargo does
 //!   not accept the crate name for such a target. So a target name from a

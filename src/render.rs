@@ -6,7 +6,7 @@
 //! - A binary that failed with no failed test (for example a crash before
 //!   the first test) shows its output as the failure.
 //! - Output that no test result has (for example with --nocapture, or a
-//!   crash after a test failed) shows under "More from <target>".
+//!   crash after a test failed) shows under `More from <target>`.
 //! - A doc test rerun command has no --exact, because rustdoc then matches
 //!   no doc test. Rustdoc splits its filter on whitespace and runs the tests
 //!   that contain any of the words, so the full name selects every doc test
