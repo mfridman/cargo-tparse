@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Read the experimental libtest-json format of RFC 3558 that libtest2 harnesses (`harness = false`) write, next to libtest's format. Before, such a target was dropped or showed as `ABORT`, and `cargo tparse` exited 1 for a run that passed
+- Show how many tests did not run when a test binary stops early, for example `80 of 83 tests did not run.` in the failure, and `80 did not run` on the totals line
+- Add a hint when a test harness rejects an argument, for example a libtest2 harness and `--report-time`
 - Raise the minimum supported Rust version (`rust-version`) from 1.85 to 1.88
 - Name a lib or bin at a custom path, for example ripgrep's `crates/core/main.rs` now shows as `bin rg`, not as the path
 - Fix the rerun command of a doc test. Rustdoc splits the filter on whitespace and runs every test that matches any word, so the full name, for example `src/lib.rs - add (line 1)`, reran every doc test in the file. The filter is now the one word of the name that matches the fewest doc tests, for example `add`

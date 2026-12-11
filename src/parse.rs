@@ -11,6 +11,12 @@
 //! With --nocapture, test output is in the same stream. While a test binary
 //! runs, lines that look like cargo lines or suite events are test output.
 //! When test output and real events disagree, the last event wins.
+//!
+//! Test binaries from libtest2 harnesses write another format, from RFC 3558.
+//! The libtest_json module reads it. Each target has one format: while it
+//! runs, events of the other format are test output.
+
+mod libtest_json;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -94,6 +100,27 @@ pub struct Test {
     pub status: Status,
     pub elapsed: Option<f64>,
     pub output: String,
+    start: Option<f64>,
+    outcome: Option<Status>,
+}
+
+impl Test {
+    fn new(name: String, status: Status, elapsed: Option<f64>, output: String) -> Self {
+        Self {
+            name,
+            status,
+            elapsed,
+            output,
+            start: None,
+            outcome: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventFormat {
+    Libtest,
+    LibtestJson,
 }
 
 /// The end of one libtest suite. Rustdoc can run more than one suite for
@@ -134,7 +161,11 @@ pub struct Target {
     /// Cargo said that the test binary failed.
     pub cargo_failed: bool,
     pub tests: Vec<Test>,
+    pub format: EventFormat,
     suites: Vec<Suite>,
+    discovered: bool,
+    run_started: bool,
+    unselected: u64,
     /// The target came from a header line, not only from events.
     has_header: bool,
     /// libtest sent "started" events, so a result needs one.
@@ -187,6 +218,15 @@ impl Target {
         self.suites.iter().map(|s| s.filtered_out).sum()
     }
 
+    pub fn not_run(&self) -> Option<u64> {
+        let known = match self.format {
+            EventFormat::Libtest => true,
+            EventFormat::LibtestJson => self.discovered,
+        };
+        let started = self.tests.len() as u64;
+        known.then(|| self.test_count.saturating_sub(started))
+    }
+
     pub fn is_doc(&self) -> bool {
         self.kind == Kind::Doc
     }
@@ -229,7 +269,11 @@ impl Target {
             finished: false,
             cargo_failed: false,
             tests: Vec::new(),
+            format: EventFormat::Libtest,
             suites: Vec::new(),
+            discovered: false,
+            run_started: false,
+            unselected: 0,
             has_header,
             saw_started: false,
             suite_start: 0,
@@ -272,6 +316,8 @@ pub struct Report {
     pub stopped_early: bool,
     /// Seconds that cargo took to build, from its "Finished" line.
     pub build_time: Option<f64>,
+    pub unknown_events: usize,
+    pub silent_targets: usize,
 }
 
 impl Report {
@@ -366,6 +412,7 @@ impl Parser {
     }
 
     pub fn finish(mut self) -> Report {
+        self.close_listed();
         // A header with no events after it, at the end of the input.
         // The test binary was still running when the input ended.
         if let Some(header) = self.pending.take() {
@@ -387,7 +434,10 @@ impl Parser {
             if start > 0 {
                 self.other_line(&ansi::strip(&raw[..start]));
             }
-            return self.event(event, text);
+            return match event {
+                AnyEvent::Libtest(event) => self.event(event, text),
+                AnyEvent::LibtestJson(event) => self.json_event(event, text),
+            };
         }
         let clean = ansi::strip(line);
         let trimmed = clean.trim();
@@ -438,6 +488,12 @@ impl Parser {
     }
 
     fn start_header(&mut self, header: Header) -> Option<usize> {
+        self.close_listed();
+        if let Some(silent) = self.pending.take() {
+            let index = self.push_target(silent, 0);
+            self.report.targets[index].finished = true;
+            self.report.silent_targets += 1;
+        }
         self.pending = Some(header);
         self.pending_output.clear();
         self.current = None;
@@ -498,7 +554,17 @@ impl Parser {
         index
     }
 
+    fn open_with(&self, format: EventFormat) -> Option<usize> {
+        self.open
+            .filter(|&index| self.report.targets[index].format == format)
+    }
+
     fn event(&mut self, event: Event, text: &str) -> Option<usize> {
+        let json_runs = self.open.is_some() && self.open_with(EventFormat::Libtest).is_none();
+        if json_runs || self.discovering().is_some() {
+            self.other_line(text);
+            return None;
+        }
         match event {
             Event::Suite(suite) if suite.event == SuiteKind::Started => {
                 // A suite starts only when no test binary runs. Otherwise
@@ -587,6 +653,10 @@ impl Parser {
                         (None, false) => self.last?,
                         (None, true) => return None,
                     };
+                    if self.report.targets[index].format != EventFormat::Libtest {
+                        self.other_line(text);
+                        return None;
+                    }
                     self.reopen(index);
                 }
                 let target = &mut self.report.targets[self.open?];
@@ -598,12 +668,8 @@ impl Parser {
                             return None;
                         }
                         target.saw_started = true;
-                        target.tests.push(Test {
-                            name: event.name,
-                            status: Status::Abort,
-                            elapsed: None,
-                            output: String::new(),
-                        });
+                        let test = Test::new(event.name, Status::Abort, None, String::new());
+                        target.tests.push(test);
                         return None;
                     }
                     TestKind::Ok => Status::Pass,
@@ -631,12 +697,10 @@ impl Parser {
                         test.elapsed = event.exec_time;
                         test.output = output;
                     }
-                    None => target.tests.push(Test {
-                        name: event.name,
-                        status,
-                        elapsed: event.exec_time,
-                        output,
-                    }),
+                    None => {
+                        let test = Test::new(event.name, status, event.exec_time, output);
+                        target.tests.push(test);
+                    }
                 }
                 None
             }
@@ -770,17 +834,32 @@ struct TestEvent {
     reason: Option<String>,
 }
 
+enum AnyEvent {
+    Libtest(Event),
+    LibtestJson(libtest_json::Event),
+}
+
 /// Find a JSON event in a line. Test output with no final newline can put
 /// text before the event, for example `no newline{ "type": "test", ... }`.
 /// It returns where the event starts, the event, and its text.
-fn find_event(line: &str) -> Option<(usize, Event, &str)> {
+fn find_event(line: &str) -> Option<(usize, AnyEvent, &str)> {
     let first = line.starts_with('{').then_some(0);
-    let mut starts = first
+    let mut starts: Vec<usize> = first
         .into_iter()
-        .chain(line.match_indices(EVENT_START).map(|(i, _)| i));
-    starts.find_map(|start| {
+        .chain(line.match_indices(EVENT_START).map(|(i, _)| i))
+        .chain(
+            line.match_indices(libtest_json::EVENT_START)
+                .map(|(i, _)| i),
+        )
+        .collect();
+    starts.sort_unstable();
+    starts.dedup();
+    starts.into_iter().find_map(|start| {
         let text = &line[start..];
-        let event = serde_json::from_str::<Event>(text).ok()?;
+        let event = match serde_json::from_str::<Event>(text) {
+            Ok(event) => AnyEvent::Libtest(event),
+            Err(_) => AnyEvent::LibtestJson(serde_json::from_str(text).ok()?),
+        };
         Some((start, event, text))
     })
 }

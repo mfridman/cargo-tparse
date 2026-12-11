@@ -532,3 +532,131 @@ fn totals_show_no_total_for_saved_output_in_a_pipe() {
     let text = stdout(&run(&fixture("single.txt"), &[]));
     assert!(text.contains(" in 0.31s (build 0.00s)\n"), "{text}");
 }
+
+#[test]
+fn libtest_json_report() {
+    let output = run(&fixture("libtest-json.txt"), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stdout(&output);
+    assert!(
+        text.contains("FAIL  fails  mixed-demo test mimic\n\n    expected 1, got 2\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("rerun: cargo test --test mimic -- panics --exact"),
+        "{text}"
+    );
+    assert!(
+        text.contains("\n4 passed, 3 failed, 2 skipped in 0.20s"),
+        "{text}"
+    );
+}
+
+#[test]
+fn libtest_json_pass_exits_zero_and_needs_no_report_time() {
+    let input = concat!(
+        "     Running tests/mimic.rs (target/debug/build/demo/1/out/mimic-1)\n",
+        r#"{"event":"discover_start","elapsed_s":"0.001"}"#,
+        "\n",
+        r#"{"event":"discover_case","name":"a","elapsed_s":"0.002"}"#,
+        "\n",
+        r#"{"event":"discover_complete","elapsed_s":"0.003"}"#,
+        "\n",
+        r#"{"event":"run_start","elapsed_s":"0.004"}"#,
+        "\n",
+        r#"{"event":"case_start","name":"a","elapsed_s":"0.005"}"#,
+        "\n",
+        r#"{"event":"case_complete","name":"a","elapsed_s":"0.255"}"#,
+        "\n",
+        r#"{"event":"run_complete","elapsed_s":"0.260"}"#,
+        "\n",
+    );
+    let output = run(input, &["--slow", "1"]);
+    assert_eq!(output.status.code(), Some(0));
+    let text = stdout(&output);
+    assert!(
+        text.contains("│   0.25s │ demo    │ test mimic │ a    │"),
+        "{text}"
+    );
+    assert!(
+        text.contains("1 passed, 0 failed, 0 skipped in 0.26s"),
+        "{text}"
+    );
+    assert!(!text.contains("--report-time"), "{text}");
+}
+
+#[test]
+fn libtest_json_fail_fast_report() {
+    let text = stdout(&run(&fixture("libtest-json-fail-fast.txt"), &[]));
+    assert!(
+        text.contains("No result. The harness ended the run before this test finished."),
+        "{text}"
+    );
+    assert!(text.contains("    1 of 6 tests did not run.\n"), "{text}");
+    assert!(
+        text.contains("1 passed, 3 failed, 1 skipped, 1 did not run in"),
+        "{text}"
+    );
+}
+
+#[test]
+fn crash_shows_tests_that_did_not_run() {
+    let input = concat!(
+        "     Running unittests src/lib.rs (target/debug/build/demo/1/out/demo-1)\n",
+        r#"{ "type": "suite", "event": "started", "test_count": 5 }"#,
+        "\n",
+        r#"{ "type": "test", "event": "started", "name": "a" }"#,
+        "\n",
+        r#"{ "type": "test", "event": "started", "name": "b" }"#,
+        "\n",
+        r#"{ "type": "test", "event": "ok", "name": "a" }"#,
+        "\n",
+        "error: test failed, to rerun pass `-p demo --lib`\n",
+        "\n",
+        "Caused by:\n",
+        "  process didn't exit successfully: `demo-1` (signal: 6, SIGABRT: process abort signal)\n",
+    );
+    let text = stdout(&run(input, &[]));
+    assert!(text.contains("    3 of 5 tests did not run.\n"), "{text}");
+    assert!(
+        text.contains("1 passed, 1 failed, 0 skipped, 3 did not run in"),
+        "{text}"
+    );
+}
+
+#[test]
+fn hint_for_a_harness_that_rejects_an_argument() {
+    let input = concat!(
+        "     Running tests/mimic.rs (target/debug/build/demo/1/out/mimic-1)\n",
+        "unexpected argument, found `--report-time`\n",
+        "error: test failed, to rerun pass `-p demo --test mimic`\n",
+    );
+    let text = stdout(&run(input, &[]));
+    assert!(
+        text.contains("Hint: a test harness rejected an argument."),
+        "{text}"
+    );
+}
+
+#[test]
+fn binary_with_no_test_events_is_not_dropped_or_aborted() {
+    let input = concat!(
+        "     Running tests/custom.rs (target/debug/build/demo/1/out/custom-1)\n",
+        "custom harness: 3 checks passed\n",
+        "     Running unittests src/lib.rs (target/debug/build/demo/1/out/demo-1)\n",
+        r#"{ "type": "suite", "event": "started", "test_count": 1 }"#,
+        "\n",
+        r#"{ "type": "test", "event": "ok", "name": "t" }"#,
+        "\n",
+        r#"{ "type": "suite", "event": "ok", "passed": 1, "failed": 0 }"#,
+        "\n",
+    );
+    let output = run(input, &[]);
+    assert_eq!(output.status.code(), Some(0));
+    let text = stdout(&output);
+    assert!(!text.contains("ABORT"), "{text}");
+    assert!(
+        text.contains("Hint: a test binary wrote no test events"),
+        "{text}"
+    );
+}

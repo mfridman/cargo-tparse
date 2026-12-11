@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::ansi;
 use crate::package;
-use crate::parse::{Report, Status, Target, Test};
+use crate::parse::{EventFormat, Report, Status, Target, Test};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Format {
@@ -83,7 +83,12 @@ pub fn report(report: &Report, options: Options) -> String {
     }
     totals(&mut out, report, options.total);
     // libtest gives the time of each test only with --report-time.
-    let no_times = options.slow > 0 && report.tests().all(|(_, t)| t.elapsed.is_none());
+    let mut libtest = report
+        .tests()
+        .filter(|(target, _)| target.format == EventFormat::Libtest)
+        .peekable();
+    let no_times =
+        options.slow > 0 && libtest.peek().is_some() && libtest.all(|(_, t)| t.elapsed.is_none());
     hints(&mut out, report, options.format, no_times);
     out
 }
@@ -133,7 +138,12 @@ fn failures(out: &mut String, report: &Report, format: Format) {
         for test in &failed {
             let mut body = test.output.trim_matches('\n').to_string();
             if test.status == Status::Abort {
-                body = "No result. The test binary stopped while this test ran.".to_string();
+                body = if target.finished {
+                    "No result. The harness ended the run before this test finished."
+                } else {
+                    "No result. The test binary stopped while this test ran."
+                }
+                .to_string();
                 push_exit(&mut body, target);
             }
             let rerun = rerun_command(target, test);
@@ -156,6 +166,9 @@ fn failures(out: &mut String, report: &Report, format: Format) {
             }
             .to_string();
             push_exit(&mut body, target);
+            if let Some(note) = not_run_note(target) {
+                let _ = write!(body, "\n{note}");
+            }
             if !output.is_empty() {
                 body.push_str("\n\n");
                 body.push_str(&output.join("\n"));
@@ -179,12 +192,26 @@ fn failures(out: &mut String, report: &Report, format: Format) {
             {
                 extra.push(format!("Exit: {reason}"));
             }
+            extra.extend(not_run_note(target));
             extra.extend(output.iter().cloned());
             if !extra.is_empty() {
                 more(out, format, &place, &extra.join("\n"));
             }
         }
     }
+}
+
+fn not_run_note(target: &Target) -> Option<String> {
+    let not_run = target.not_run().filter(|&n| n > 0)?;
+    let tests = if target.test_count == 1 {
+        "test"
+    } else {
+        "tests"
+    };
+    Some(format!(
+        "{not_run} of {} {tests} did not run.",
+        target.test_count
+    ))
 }
 
 fn more(out: &mut String, format: Format, place: &str, text: &str) {
@@ -458,6 +485,11 @@ fn totals(out: &mut String, report: &Report, total: Option<f64>) {
         0 => String::new(),
         n => format!(", {n} filtered out"),
     };
+    let not_run: u64 = report.targets.iter().filter_map(|t| t.not_run()).sum();
+    let not_run = match not_run {
+        0 => String::new(),
+        n => format!(", {n} did not run"),
+    };
     // The test time is only libtest's time in each test binary. Build time
     // and total time show the rest.
     let mut times = Vec::new();
@@ -476,7 +508,7 @@ fn totals(out: &mut String, report: &Report, total: Option<f64>) {
     };
     let _ = writeln!(
         out,
-        "\n{} passed, {failed} failed, {} skipped{filtered} in {elapsed:.2}s{times}",
+        "\n{} passed, {failed} failed, {} skipped{filtered}{not_run} in {elapsed:.2}s{times}",
         count(Status::Pass),
         count(Status::Skip),
     );
@@ -511,6 +543,20 @@ fn hints(out: &mut String, report: &Report, format: Format, no_times: bool) {
     }
     if report.targets.iter().any(|t| t.is_anonymous()) {
         hints.push("package and target names come from cargo's stderr. Pipe it with 2>&1, and do not use -q.");
+    }
+    let rejected = "unexpected argument, found";
+    if report
+        .targets
+        .iter()
+        .any(|t| t.output.iter().any(|l| l.contains(rejected)))
+    {
+        hints.push("a test harness rejected an argument. Cargo gives the same arguments to all test binaries, and libtest2 harnesses do not accept --report-time. They show test times without it.");
+    }
+    if report.silent_targets > 0 {
+        hints.push("a test binary wrote no test events, so its tests do not show. For example a custom harness (harness = false) with no JSON output.");
+    }
+    if report.unknown_events > 0 {
+        hints.push("cargo tparse does not know some libtest-json events. The format is experimental: update cargo tparse.");
     }
     for hint in hints {
         match format {

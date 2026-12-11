@@ -1,0 +1,38 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.16s
+     Running tests/mimic.rs (target/debug/build/mixed-demo/49d5c153ed3a9798/out/mimic-49d5c153ed3a9798)
+{"event":"discover_start","elapsed_s":"0.000343458"}
+{"event":"discover_case","name":"passes","elapsed_s":"0.000520375"}
+{"event":"discover_case","name":"slow_passes","elapsed_s":"0.000583042"}
+{"event":"discover_case","name":"fails","elapsed_s":"0.000646375"}
+{"event":"discover_case","name":"panics","elapsed_s":"0.00070325"}
+{"event":"discover_case","name":"ignored_with_reason","elapsed_s":"0.000761542"}
+{"event":"discover_case","name":"prints","elapsed_s":"0.000843333"}
+{"event":"discover_case","name":"aborts","elapsed_s":"0.000899583"}
+{"event":"discover_complete","elapsed_s":"0.000982042"}
+{"event":"run_start","elapsed_s":"0.001041708"}
+{"event":"case_start","name":"aborts","elapsed_s":"0.001216"}
+{"event":"case_start","name":"passes","elapsed_s":"0.001292625"}
+{"event":"case_complete","name":"passes","elapsed_s":"0.001374958"}
+{"event":"case_start","name":"panics","elapsed_s":"0.001248917"}
+
+thread 'panics' (7810603) panicked at tests/mimic.rs:23:45:
+boom in mimic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"event":"case_start","name":"fails","elapsed_s":"0.00121925"}
+{"event":"case_message","name":"fails","kind":"error","message":"expected 1, got 2","elapsed_s":"0.001609167"}
+{"event":"case_complete","name":"fails","elapsed_s":"0.001702458"}
+{"event":"case_start","name":"ignored_with_reason","elapsed_s":"0.001228417"}
+{"event":"case_message","name":"ignored_with_reason","kind":"ignored","message":"needs network","elapsed_s":"0.001850375"}
+{"event":"case_complete","name":"ignored_with_reason","elapsed_s":"0.001974208"}
+{"event":"case_start","name":"prints","elapsed_s":"0.00131775"}
+hello from a mimic test
+{"event":"case_message","name":"panics","kind":"error","message":"test panicked: boom in mimic","elapsed_s":"0.001858667"}
+{"event":"case_complete","name":"panics","elapsed_s":"0.002268375"}
+{"event":"case_complete","name":"prints","elapsed_s":"0.002171583"}
+{"event":"case_start","name":"slow_passes","elapsed_s":"0.001332458"}
+error: test failed, to rerun pass `--test mimic`
+
+Caused by:
+  process didn't exit successfully: `target/debug/build/mixed-demo/49d5c153ed3a9798/out/mimic-49d5c153ed3a9798 -Z unstable-options --format json` (signal: 6, SIGABRT: process abort signal)
+error: 1 target failed:
+    `--test mimic`

@@ -1,0 +1,28 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.05s
+     Running tests/mimic.rs (target/debug/build/mixed-demo/49d5c153ed3a9798/out/mimic-49d5c153ed3a9798)
+{"event":"discover_start","elapsed_s":"0.000734875"}
+{"event":"discover_case","name":"passes","elapsed_s":"0.000917"}
+{"event":"discover_case","name":"slow_passes","elapsed_s":"0.000939625"}
+{"event":"discover_case","name":"fails","elapsed_s":"0.00098225"}
+{"event":"discover_case","name":"panics","elapsed_s":"0.001038625"}
+{"event":"discover_case","name":"ignored_with_reason","elapsed_s":"0.001074542"}
+{"event":"discover_case","name":"prints","elapsed_s":"0.001111958"}
+{"event":"discover_complete","elapsed_s":"0.001151667"}
+{"event":"run_start","elapsed_s":"0.001209042"}
+{"event":"case_start","name":"panics","elapsed_s":"0.001385167"}
+
+thread 'panics' (7825578) panicked at tests/mimic.rs:22:45:
+boom in mimic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"event":"case_start","name":"passes","elapsed_s":"0.001388708"}
+{"event":"case_complete","name":"passes","elapsed_s":"0.001476417"}
+{"event":"case_start","name":"fails","elapsed_s":"0.001393583"}
+{"event":"case_message","name":"fails","kind":"error","message":"expected 1, got 2","elapsed_s":"0.001556167"}
+{"event":"case_complete","name":"fails","elapsed_s":"0.001600917"}
+{"event":"case_start","name":"ignored_with_reason","elapsed_s":"0.001389292"}
+{"event":"case_message","name":"ignored_with_reason","kind":"ignored","message":"needs network","elapsed_s":"0.00168725"}
+{"event":"case_complete","name":"ignored_with_reason","elapsed_s":"0.001724167"}
+{"event":"case_start","name":"prints","elapsed_s":"0.001401458"}
+hello from a mimic test
+{"event":"run_complete","elapsed_s":"0.001691125"}
+error: test failed, to rerun pass `--test mimic`

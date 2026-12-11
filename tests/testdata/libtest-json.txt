@@ -1,0 +1,49 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 1.46s
+     Running unittests src/lib.rs (target/debug/build/mixed-demo/058822a6cfdaa665/out/mixed_demo-058822a6cfdaa665)
+{ "type": "suite", "event": "started", "test_count": 3 }
+{ "type": "test", "event": "started", "name": "tests::adds" }
+{ "type": "test", "event": "started", "name": "tests::classic_fails" }
+{ "type": "test", "event": "started", "name": "tests::classic_ignored" }
+{ "type": "test", "name": "tests::adds", "event": "ok" }
+{ "type": "test", "name": "tests::classic_ignored", "event": "ignored" }
+{ "type": "test", "name": "tests::classic_fails", "event": "failed", "stdout": "\nthread 'tests::classic_fails' (7810186) panicked at src/lib.rs:8:26:\nassertion `left == right` failed: classic failure\n  left: 3\n right: 4\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n" }
+{ "type": "suite", "event": "failed", "passed": 1, "failed": 1, "ignored": 1, "measured": 0, "filtered_out": 0, "exec_time": 0.00047725 }
+error: test failed, to rerun pass `--lib`
+     Running tests/mimic.rs (target/debug/build/mixed-demo/49d5c153ed3a9798/out/mimic-49d5c153ed3a9798)
+{"event":"discover_start","elapsed_s":"0.000249"}
+{"event":"discover_case","name":"passes","elapsed_s":"0.0003705"}
+{"event":"discover_case","name":"slow_passes","elapsed_s":"0.000420125"}
+{"event":"discover_case","name":"fails","elapsed_s":"0.000470083"}
+{"event":"discover_case","name":"panics","elapsed_s":"0.000516875"}
+{"event":"discover_case","name":"ignored_with_reason","elapsed_s":"0.000563875"}
+{"event":"discover_case","name":"prints","elapsed_s":"0.000616625"}
+{"event":"discover_complete","elapsed_s":"0.000671167"}
+{"event":"run_start","elapsed_s":"0.000713167"}
+{"event":"case_start","name":"fails","elapsed_s":"0.000837917"}
+{"event":"case_start","name":"prints","elapsed_s":"0.000904"}
+hello from a mimic test
+{"event":"case_start","name":"panics","elapsed_s":"0.000872083"}
+
+thread 'panics' (7810190) panicked at tests/mimic.rs:22:45:
+boom in mimic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"event":"case_start","name":"passes","elapsed_s":"0.000889792"}
+{"event":"case_complete","name":"passes","elapsed_s":"0.001096042"}
+{"event":"case_start","name":"ignored_with_reason","elapsed_s":"0.000863125"}
+{"event":"case_message","name":"ignored_with_reason","kind":"ignored","message":"needs network","elapsed_s":"0.001230083"}
+{"event":"case_complete","name":"ignored_with_reason","elapsed_s":"0.001310083"}
+{"event":"case_message","name":"fails","kind":"error","message":"expected 1, got 2","elapsed_s":"0.000905583"}
+{"event":"case_complete","name":"fails","elapsed_s":"0.001450125"}
+{"event":"case_message","name":"panics","kind":"error","message":"test panicked: boom in mimic","elapsed_s":"0.001279292"}
+{"event":"case_complete","name":"panics","elapsed_s":"0.001587417"}
+{"event":"case_start","name":"slow_passes","elapsed_s":"0.000929542"}
+{"event":"case_complete","name":"prints","elapsed_s":"0.00098"}
+{"event":"case_complete","name":"slow_passes","elapsed_s":"0.203127917"}
+{"event":"run_complete","elapsed_s":"0.203447667"}
+error: test failed, to rerun pass `--test mimic`
+   Doc-tests mixed_demo
+{ "type": "suite", "event": "started", "test_count": 0 }
+{ "type": "suite", "event": "ok", "passed": 0, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000020416 }
+error: 2 targets failed:
+    `--lib`
+    `--test mimic`

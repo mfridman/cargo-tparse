@@ -12,3 +12,4 @@ The totals line shows up to three times, for example:
 - `build` is the time from cargo's `Finished` line.
 - `total` is the time from the start of `cargo tparse` to the end of cargo's output, so it counts everything. It shows only when `cargo tparse` reads cargo's output live from a pipe, not for saved output. It does not show on Windows.
 - With `--slow`, the time of each test can overlap with other tests, because tests run in parallel.
+- For a libtest2 harness, `Elapsed` is the time from the start of the binary to the end of its run, so it also counts the time to find the tests. The time of each test is the time from its start to its end.
