@@ -174,7 +174,9 @@ fn failures(out: &mut String, report: &Report, format: Format) {
             // Output that no test result has, for example with --nocapture,
             // and a crash after a test failed.
             let mut extra: Vec<String> = Vec::new();
-            if let (Some(reason), false) = (&target.exit_reason, target.count(Status::Abort) > 0) {
+            if let Some(reason) = &target.exit_reason
+                && target.count(Status::Abort) == 0
+            {
                 extra.push(format!("Exit: {reason}"));
             }
             extra.extend(output.iter().cloned());

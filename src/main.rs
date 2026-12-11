@@ -141,7 +141,7 @@ fn read(mut input: impl BufRead, progress: bool, stdout: &mut impl Write) -> io:
         };
         let done = finished.is_none();
         let index = finished.unwrap_or_else(|| parser.flush());
-        if let (true, Some(index)) = (progress, index) {
+        if progress && let Some(index) = index {
             parser.name_packages();
             let target = &parser.report().targets[index];
             if !target.is_empty() {

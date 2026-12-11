@@ -181,7 +181,7 @@ impl Target {
         // With cargo -q, doc suites with no header can come from more than
         // one package. Then the hint's package is only right for the last.
         let one_package = self.has_header || self.suites.len() <= 1;
-        if let (Some(package), true) = (package, one_package) {
+        if one_package && let Some(package) = package {
             self.package = Some(package.to_string());
             self.package_known = true;
         }
@@ -324,7 +324,7 @@ impl Parser {
         let clean = ansi::strip(line);
         let trimmed = clean.trim();
         let idle = self.open.is_none();
-        if let (true, Some(rest)) = (idle, trimmed.strip_prefix("Running ")) {
+        if idle && let Some(rest) = trimmed.strip_prefix("Running ") {
             let header = Header::running(rest);
             if let (Some(krate), Some(package), "lib") =
                 (&header.krate, &header.package, header.label.as_str())
@@ -334,7 +334,7 @@ impl Parser {
             self.pending_line = trimmed.to_string();
             return self.start_header(header);
         }
-        if let (true, Some(name)) = (idle, trimmed.strip_prefix("Doc-tests ")) {
+        if idle && let Some(name) = trimmed.strip_prefix("Doc-tests ") {
             let header = Header::doc(name, self.packages.get(name));
             self.pending_line = trimmed.to_string();
             return self.start_header(header);
@@ -355,10 +355,10 @@ impl Parser {
             self.current = None;
             return self.done_later.take();
         }
-        if let (true, Some(seconds)) = (idle, build_time(trimmed)) {
+        if idle && let Some(seconds) = build_time(trimmed) {
             *self.report.build_time.get_or_insert(0.0) += seconds;
         }
-        if let (true, Some(reason)) = (idle, exit_reason(trimmed)) {
+        if idle && let Some(reason) = exit_reason(trimmed) {
             if let Some(target) = self.current.map(|i| &mut self.report.targets[i]) {
                 target.exit_reason = Some(reason);
                 target.cargo_failed = true;
@@ -444,7 +444,9 @@ impl Parser {
                 self.crashed = None;
                 let index = if let Some(header) = self.pending.take() {
                     self.push_target(header, count)
-                } else if let (true, Some(index)) = (self.doc_continues, self.current) {
+                } else if self.doc_continues
+                    && let Some(index) = self.current
+                {
                     // One more suite for the same doc target.
                     let target = &mut self.report.targets[index];
                     target.finished = false;

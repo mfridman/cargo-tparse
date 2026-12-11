@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Raise the minimum supported Rust version (`rust-version`) from 1.85 to 1.88
+
 ## [v0.2.0] - 2026-11-27
 
 - Add `--by package` to show one row for each package, with the number of test targets in each (#2)
