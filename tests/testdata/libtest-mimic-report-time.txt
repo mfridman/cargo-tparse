@@ -1,0 +1,390 @@
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/build/yaml-rust2/328c04bb50c0281f/out/yaml_rust2-328c04bb50c0281f)
+{ "type": "suite", "event": "started", "test_count": 10 }
+{ "type": "test", "event": "started", "name": "emitter::test::test_multiline_string" }
+{ "type": "test", "event": "started", "name": "parser::test::test_keep_tags_across_multiple_documents" }
+{ "type": "test", "event": "started", "name": "parser::test::test_peek_eq_parse" }
+{ "type": "test", "event": "started", "name": "scanner::test::test_is_anchor_char" }
+{ "type": "test", "event": "started", "name": "yaml::test::test_or" }
+{ "type": "test", "event": "started", "name": "yaml::test::test_read_bom" }
+{ "type": "test", "event": "started", "name": "yaml::test::test_read_trap" }
+{ "type": "test", "event": "started", "name": "yaml::test::test_read_utf16be" }
+{ "type": "test", "name": "scanner::test::test_is_anchor_char", "event": "ok", "exec_time": 0.000123041 }
+{ "type": "test", "event": "started", "name": "yaml::test::test_read_utf16le" }
+{ "type": "test", "name": "yaml::test::test_or", "event": "ok", "exec_time": 0.000119167 }
+{ "type": "test", "event": "started", "name": "yaml::test::test_read_utf16le_nobom" }
+{ "type": "test", "name": "emitter::test::test_multiline_string", "event": "ok", "exec_time": 0.000337542 }
+{ "type": "test", "name": "yaml::test::test_read_trap", "event": "ok", "exec_time": 0.000283791 }
+{ "type": "test", "name": "parser::test::test_peek_eq_parse", "event": "ok", "exec_time": 0.000319583 }
+{ "type": "test", "name": "parser::test::test_keep_tags_across_multiple_documents", "event": "ok", "exec_time": 0.000375584 }
+{ "type": "test", "name": "yaml::test::test_read_utf16be", "event": "ok", "exec_time": 0.000283333 }
+{ "type": "test", "name": "yaml::test::test_read_bom", "event": "ok", "exec_time": 0.000363417 }
+{ "type": "test", "name": "yaml::test::test_read_utf16le", "event": "ok", "exec_time": 0.000030833 }
+{ "type": "test", "name": "yaml::test::test_read_utf16le_nobom", "event": "ok", "exec_time": 0.000030042 }
+{ "type": "suite", "event": "ok", "passed": 10, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000637167 }
+     Running tests/basic.rs (target/debug/build/yaml-rust2/02a4c7b3508f0906/out/basic-02a4c7b3508f0906)
+{ "type": "suite", "event": "started", "test_count": 25 }
+{ "type": "test", "event": "started", "name": "test_anchor" }
+{ "type": "test", "event": "started", "name": "test_api" }
+{ "type": "test", "event": "started", "name": "test_bad_anchor" }
+{ "type": "test", "event": "started", "name": "test_bad_docstart" }
+{ "type": "test", "event": "started", "name": "test_bad_hyphen" }
+{ "type": "test", "event": "started", "name": "test_coerce" }
+{ "type": "test", "event": "started", "name": "test_comment_after_tag" }
+{ "type": "test", "event": "started", "name": "test_empty_doc" }
+{ "type": "test", "name": "test_bad_docstart", "event": "ok", "exec_time": 0.000136625 }
+{ "type": "test", "event": "started", "name": "test_fail" }
+{ "type": "test", "name": "test_anchor", "event": "ok", "exec_time": 0.000290792 }
+{ "type": "test", "event": "started", "name": "test_github_27" }
+{ "type": "test", "name": "test_bad_anchor", "event": "ok", "exec_time": 0.000239541 }
+{ "type": "test", "event": "started", "name": "test_hash_order" }
+{ "type": "test", "name": "test_bad_hyphen", "event": "ok", "exec_time": 0.000006708 }
+{ "type": "test", "event": "started", "name": "test_indentation_equality" }
+{ "type": "test", "name": "test_coerce", "event": "ok", "exec_time": 0.000026625 }
+{ "type": "test", "event": "started", "name": "test_integer_key" }
+{ "type": "test", "name": "test_comment_after_tag", "event": "ok", "exec_time": 0.000013375 }
+{ "type": "test", "event": "started", "name": "test_issue_65" }
+{ "type": "test", "name": "test_api", "event": "ok", "exec_time": 0.000359584 }
+{ "type": "test", "event": "started", "name": "test_issue_65_mwe" }
+{ "type": "test", "name": "test_empty_doc", "event": "ok", "exec_time": 0.000007541 }
+{ "type": "test", "event": "started", "name": "test_large_block_scalar_indent" }
+{ "type": "test", "name": "test_fail", "event": "ok", "exec_time": 0.000047709 }
+{ "type": "test", "event": "started", "name": "test_mapping_duplicates" }
+{ "type": "test", "name": "test_github_27", "event": "ok", "exec_time": 0.000025042 }
+{ "type": "test", "event": "started", "name": "test_multi_doc" }
+{ "type": "test", "name": "test_hash_order", "event": "ok", "exec_time": 0.000063583 }
+{ "type": "test", "event": "started", "name": "test_nominal_float_parse" }
+{ "type": "test", "name": "test_indentation_equality", "event": "ok", "exec_time": 0.000069083 }
+{ "type": "test", "event": "started", "name": "test_parser" }
+{ "type": "test", "name": "test_integer_key", "event": "ok", "exec_time": 0.000086458 }
+{ "type": "test", "event": "started", "name": "test_plain_datatype" }
+{ "type": "test", "name": "test_issue_65_mwe", "event": "ok", "exec_time": 0.000016459 }
+{ "type": "test", "event": "started", "name": "test_plain_datatype_with_into_methods" }
+{ "type": "test", "name": "test_issue_65", "event": "ok", "exec_time": 0.00004175 }
+{ "type": "test", "event": "started", "name": "test_recursion_depth_check_arrays" }
+{ "type": "test", "name": "test_large_block_scalar_indent", "event": "ok", "exec_time": 0.000046292 }
+{ "type": "test", "event": "started", "name": "test_recursion_depth_check_objects" }
+{ "type": "test", "name": "test_mapping_duplicates", "event": "ok", "exec_time": 0.00002175 }
+{ "type": "test", "event": "started", "name": "test_two_space_indentations" }
+{ "type": "test", "name": "test_multi_doc", "event": "ok", "exec_time": 0.000014666 }
+{ "type": "test", "name": "test_nominal_float_parse", "event": "ok", "exec_time": 0.000053625 }
+{ "type": "test", "name": "test_parser", "event": "ok", "exec_time": 0.0000685 }
+{ "type": "test", "name": "test_plain_datatype", "event": "ok", "exec_time": 0.000084166 }
+{ "type": "test", "name": "test_plain_datatype_with_into_methods", "event": "ok", "exec_time": 0.0000575 }
+{ "type": "test", "name": "test_recursion_depth_check_arrays", "event": "ok", "exec_time": 0.000337875 }
+{ "type": "test", "name": "test_recursion_depth_check_objects", "event": "ok", "exec_time": 0.000989 }
+{ "type": "test", "name": "test_two_space_indentations", "event": "ok", "exec_time": 0.000088333 }
+{ "type": "suite", "event": "ok", "passed": 25, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.006375959 }
+     Running tests/emitter.rs (target/debug/build/yaml-rust2/53bfb2e6d399a91c/out/emitter-53bfb2e6d399a91c)
+{ "type": "suite", "event": "started", "test_count": 9 }
+{ "type": "test", "event": "started", "name": "emit_quoted_bools" }
+{ "type": "test", "event": "started", "name": "test_deeply_nested_arrays" }
+{ "type": "test", "event": "started", "name": "test_emit_avoid_quotes" }
+{ "type": "test", "event": "started", "name": "test_emit_complex" }
+{ "type": "test", "event": "started", "name": "test_emit_simple" }
+{ "type": "test", "event": "started", "name": "test_empty_and_nested" }
+{ "type": "test", "event": "started", "name": "test_empty_and_nested_compact" }
+{ "type": "test", "event": "started", "name": "test_nested_arrays" }
+{ "type": "test", "name": "test_deeply_nested_arrays", "event": "ok", "exec_time": 0.000112041 }
+{ "type": "test", "event": "started", "name": "test_nested_hashes" }
+{ "type": "test", "name": "test_emit_avoid_quotes", "event": "ok", "exec_time": 0.000255209 }
+{ "type": "test", "name": "emit_quoted_bools", "event": "ok", "exec_time": 0.000726542 }
+{ "type": "test", "name": "test_emit_simple", "event": "ok", "exec_time": 0.00013725 }
+{ "type": "test", "name": "test_empty_and_nested_compact", "event": "ok", "exec_time": 0.000055792 }
+{ "type": "test", "name": "test_nested_arrays", "event": "ok", "exec_time": 0.000047375 }
+{ "type": "test", "name": "test_empty_and_nested", "event": "ok", "exec_time": 0.000147958 }
+{ "type": "test", "name": "test_nested_hashes", "event": "ok", "exec_time": 0.000105833 }
+{ "type": "test", "name": "test_emit_complex", "event": "ok", "exec_time": 0.001031542 }
+{ "type": "suite", "event": "ok", "passed": 9, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.002555292 }
+     Running tests/quickcheck.rs (target/debug/build/yaml-rust2/3ff8bac5748f3656/out/quickcheck-3ff8bac5748f3656)
+{ "type": "suite", "event": "started", "test_count": 1 }
+{ "type": "test", "event": "started", "name": "test_check_weird_keys" }
+{ "type": "test", "name": "test_check_weird_keys", "event": "ok", "exec_time": 0.08368025 }
+{ "type": "suite", "event": "ok", "passed": 1, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.083843875 }
+     Running tests/scanner.rs (target/debug/build/yaml-rust2/f9a84101aed25b6a/out/scanner-f9a84101aed25b6a)
+{ "type": "suite", "event": "started", "test_count": 18 }
+{ "type": "test", "event": "started", "name": "test_a_flow_mapping" }
+{ "type": "test", "event": "started", "name": "test_a_flow_sequence" }
+{ "type": "test", "event": "started", "name": "test_block_mappings" }
+{ "type": "test", "event": "started", "name": "test_block_sequences" }
+{ "type": "test", "event": "started", "name": "test_collections_in_mapping" }
+{ "type": "test", "event": "started", "name": "test_collections_in_sequence" }
+{ "type": "test", "event": "started", "name": "test_empty" }
+{ "type": "test", "event": "started", "name": "test_explicit_scalar" }
+{ "type": "test", "name": "test_empty", "event": "ok", "exec_time": 0.00009575 }
+{ "type": "test", "event": "started", "name": "test_multiple_documents" }
+{ "type": "test", "name": "test_explicit_scalar", "event": "ok", "exec_time": 0.000086084 }
+{ "type": "test", "event": "started", "name": "test_no_block_sequence_start" }
+{ "type": "test", "name": "test_block_sequences", "event": "ok", "exec_time": 0.000128667 }
+{ "type": "test", "event": "started", "name": "test_plain_scalar_containing_indicators_in_block" }
+{ "type": "test", "name": "test_collections_in_mapping", "event": "ok", "exec_time": 0.000129042 }
+{ "type": "test", "event": "started", "name": "test_plain_scalar_starting_with_indicators_in_block" }
+{ "type": "test", "name": "test_block_mappings", "event": "ok", "exec_time": 0.000136875 }
+{ "type": "test", "event": "started", "name": "test_plain_scalar_starting_with_indicators_in_flow" }
+{ "type": "test", "name": "test_collections_in_sequence", "event": "ok", "exec_time": 0.000140416 }
+{ "type": "test", "event": "started", "name": "test_scalar" }
+{ "type": "test", "name": "test_a_flow_sequence", "event": "ok", "exec_time": 0.000212333 }
+{ "type": "test", "event": "started", "name": "test_scanner_cr" }
+{ "type": "test", "name": "test_a_flow_mapping", "event": "ok", "exec_time": 0.000222166 }
+{ "type": "test", "event": "started", "name": "test_spec_ex7_3" }
+{ "type": "test", "name": "test_multiple_documents", "event": "ok", "exec_time": 0.000009542 }
+{ "type": "test", "event": "started", "name": "test_uri" }
+{ "type": "test", "name": "test_no_block_sequence_start", "event": "ok", "exec_time": 0.000009375 }
+{ "type": "test", "event": "started", "name": "test_uri_escapes" }
+{ "type": "test", "name": "test_plain_scalar_containing_indicators_in_block", "event": "ok", "exec_time": 0.000006083 }
+{ "type": "test", "name": "test_plain_scalar_starting_with_indicators_in_block", "event": "ok", "exec_time": 0.0000055 }
+{ "type": "test", "name": "test_plain_scalar_starting_with_indicators_in_flow", "event": "ok", "exec_time": 0.000013083 }
+{ "type": "test", "name": "test_scalar", "event": "ok", "exec_time": 0.000004042 }
+{ "type": "test", "name": "test_scanner_cr", "event": "ok", "exec_time": 0.000006917 }
+{ "type": "test", "name": "test_spec_ex7_3", "event": "ok", "exec_time": 0.000009084 }
+{ "type": "test", "name": "test_uri", "event": "ok", "exec_time": 0.000000125 }
+{ "type": "test", "name": "test_uri_escapes", "event": "ok", "exec_time": 0.000000125 }
+{ "type": "suite", "event": "ok", "passed": 18, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000579042 }
+     Running tests/spec_test.rs (target/debug/build/yaml-rust2/b33744f58c652b29/out/spec_test-b33744f58c652b29)
+{ "type": "suite", "event": "started", "test_count": 93 }
+{ "type": "test", "event": "started", "name": "test_ex2_10_simple_anchor" }
+{ "type": "test", "event": "started", "name": "test_ex2_11_mapping_between_sequences" }
+{ "type": "test", "event": "started", "name": "test_ex2_12_compact_nested_mapping" }
+{ "type": "test", "event": "started", "name": "test_ex2_13_in_literals_newlines_are_preserved" }
+{ "type": "test", "event": "started", "name": "test_ex2_14_in_folded_scalars_newlines_become_spaces" }
+{ "type": "test", "event": "started", "name": "test_ex2_15_folded_newlines_are_preserved_for_more_indented_and_blank_lines" }
+{ "type": "test", "event": "started", "name": "test_ex2_16_indentation_determines_scope" }
+{ "type": "test", "event": "started", "name": "test_ex2_17_quoted_scalars" }
+{ "type": "test", "name": "test_ex2_10_simple_anchor", "event": "ok", "exec_time": 0.000327291 }
+{ "type": "test", "event": "started", "name": "test_ex2_18_multi_line_flow_scalars" }
+{ "type": "test", "name": "test_ex2_11_mapping_between_sequences", "event": "ok", "exec_time": 0.000167 }
+{ "type": "test", "event": "started", "name": "test_ex2_1_seq_scalars" }
+{ "type": "test", "name": "test_ex2_13_in_literals_newlines_are_preserved", "event": "ok", "exec_time": 0.000021958 }
+{ "type": "test", "event": "started", "name": "test_ex2_23_various_explicit_tags" }
+{ "type": "test", "name": "test_ex2_14_in_folded_scalars_newlines_become_spaces", "event": "ok", "exec_time": 0.00001375 }
+{ "type": "test", "event": "started", "name": "test_ex2_24_global_tags" }
+{ "type": "test", "name": "test_ex2_12_compact_nested_mapping", "event": "ok", "exec_time": 0.000086916 }
+{ "type": "test", "event": "started", "name": "test_ex2_25_unordered_sets" }
+{ "type": "test", "name": "test_ex2_16_indentation_determines_scope", "event": "ok", "exec_time": 0.000046041 }
+{ "type": "test", "event": "started", "name": "test_ex2_26_ordered_mappings" }
+{ "type": "test", "name": "test_ex2_15_folded_newlines_are_preserved_for_more_indented_and_blank_lines", "event": "ok", "exec_time": 0.0000885 }
+{ "type": "test", "event": "started", "name": "test_ex2_27_invoice" }
+{ "type": "test", "name": "test_ex2_17_quoted_scalars", "event": "ok", "exec_time": 0.0000635 }
+{ "type": "test", "event": "started", "name": "test_ex2_28_log_file" }
+{ "type": "test", "name": "test_ex2_18_multi_line_flow_scalars", "event": "ok", "exec_time": 0.000025959 }
+{ "type": "test", "event": "started", "name": "test_ex2_2_mapping_scalars_to_scalars" }
+{ "type": "test", "name": "test_ex2_1_seq_scalars", "event": "ok", "exec_time": 0.000029166 }
+{ "type": "test", "event": "started", "name": "test_ex2_3_mapping_scalars_to_sequences" }
+{ "type": "test", "name": "test_ex2_23_various_explicit_tags", "event": "ok", "exec_time": 0.0000675 }
+{ "type": "test", "event": "started", "name": "test_ex2_4_sequence_of_mappings" }
+{ "type": "test", "name": "test_ex2_24_global_tags", "event": "ok", "exec_time": 0.000092292 }
+{ "type": "test", "event": "started", "name": "test_ex2_5_sequence_of_sequences" }
+{ "type": "test", "name": "test_ex2_25_unordered_sets", "event": "ok", "exec_time": 0.000026625 }
+{ "type": "test", "event": "started", "name": "test_ex2_6_mapping_of_mappings" }
+{ "type": "test", "name": "test_ex2_26_ordered_mappings", "event": "ok", "exec_time": 0.000044084 }
+{ "type": "test", "event": "started", "name": "test_ex2_7_two_documents_in_a_stream" }
+{ "type": "test", "name": "test_ex2_27_invoice", "event": "ok", "exec_time": 0.0001335 }
+{ "type": "test", "event": "started", "name": "test_ex2_8_play_by_play_feed" }
+{ "type": "test", "name": "test_ex2_2_mapping_scalars_to_scalars", "event": "ok", "exec_time": 0.0000235 }
+{ "type": "test", "event": "started", "name": "test_ex2_9_single_document_with_two_comments" }
+{ "type": "test", "name": "test_ex2_28_log_file", "event": "ok", "exec_time": 0.000103375 }
+{ "type": "test", "event": "started", "name": "test_ex5_11_line_break_characters" }
+{ "type": "test", "name": "test_ex2_3_mapping_scalars_to_sequences", "event": "ok", "exec_time": 0.00003775 }
+{ "type": "test", "event": "started", "name": "test_ex5_12_tabs_and_spaces" }
+{ "type": "test", "name": "test_ex2_4_sequence_of_mappings", "event": "ok", "exec_time": 0.000048833 }
+{ "type": "test", "event": "started", "name": "test_ex5_13_escaped_characters" }
+{ "type": "test", "name": "test_ex2_5_sequence_of_sequences", "event": "ok", "exec_time": 0.000033833 }
+{ "type": "test", "event": "started", "name": "test_ex5_3_block_structure_indicators" }
+{ "type": "test", "name": "test_ex2_7_two_documents_in_a_stream", "event": "ok", "exec_time": 0.00002975 }
+{ "type": "test", "event": "started", "name": "test_ex5_4_flow_structure_indicators" }
+{ "type": "test", "name": "test_ex2_6_mapping_of_mappings", "event": "ok", "exec_time": 0.000044292 }
+{ "type": "test", "event": "started", "name": "test_ex5_6_node_property_indicators" }
+{ "type": "test", "name": "test_ex2_8_play_by_play_feed", "event": "ok", "exec_time": 0.000036958 }
+{ "type": "test", "event": "started", "name": "test_ex5_7_block_scalar_indicators" }
+{ "type": "test", "name": "test_ex2_9_single_document_with_two_comments", "event": "ok", "exec_time": 0.000029375 }
+{ "type": "test", "event": "started", "name": "test_ex5_8_quoted_scalar_indicators" }
+{ "type": "test", "name": "test_ex5_11_line_break_characters", "event": "ok", "exec_time": 0.000012584 }
+{ "type": "test", "event": "started", "name": "test_ex6_12_separation_spaces_ii" }
+{ "type": "test", "name": "test_ex5_12_tabs_and_spaces", "event": "ok", "exec_time": 0.000020292 }
+{ "type": "test", "event": "started", "name": "test_ex6_13_reserved_directives" }
+{ "type": "test", "name": "test_ex5_13_escaped_characters", "event": "ok", "exec_time": 0.0000195 }
+{ "type": "test", "event": "started", "name": "test_ex6_14_yaml_directive" }
+{ "type": "test", "name": "test_ex5_3_block_structure_indicators", "event": "ok", "exec_time": 0.000023791 }
+{ "type": "test", "event": "started", "name": "test_ex6_16_tag_directive" }
+{ "type": "test", "name": "test_ex5_4_flow_structure_indicators", "event": "ok", "exec_time": 0.000024125 }
+{ "type": "test", "event": "started", "name": "test_ex6_18_primary_tag_handle" }
+{ "type": "test", "name": "test_ex5_6_node_property_indicators", "event": "ok", "exec_time": 0.0000185 }
+{ "type": "test", "event": "started", "name": "test_ex6_19_secondary_tag_handle" }
+{ "type": "test", "name": "test_ex5_7_block_scalar_indicators", "event": "ok", "exec_time": 0.000016375 }
+{ "type": "test", "event": "started", "name": "test_ex6_1_indentation_spaces" }
+{ "type": "test", "name": "test_ex5_8_quoted_scalar_indicators", "event": "ok", "exec_time": 0.000016209 }
+{ "type": "test", "event": "started", "name": "test_ex6_20_tag_handles" }
+{ "type": "test", "name": "test_ex6_12_separation_spaces_ii", "event": "ok", "exec_time": 0.000029625 }
+{ "type": "test", "event": "started", "name": "test_ex6_21_local_tag_prefix" }
+{ "type": "test", "name": "test_ex6_14_yaml_directive", "event": "ok", "exec_time": 0.000014958 }
+{ "type": "test", "event": "started", "name": "test_ex6_22_global_tag_prefix" }
+{ "type": "test", "name": "test_ex6_16_tag_directive", "event": "ok", "exec_time": 0.000018417 }
+{ "type": "test", "event": "started", "name": "test_ex6_23_node_properties" }
+{ "type": "test", "name": "test_ex6_18_primary_tag_handle", "event": "ok", "exec_time": 0.000022958 }
+{ "type": "test", "event": "started", "name": "test_ex6_24_verbatim_tags" }
+{ "type": "test", "name": "test_ex6_19_secondary_tag_handle", "event": "ok", "exec_time": 0.000018333 }
+{ "type": "test", "event": "started", "name": "test_ex6_26_tag_shorthands" }
+{ "type": "test", "name": "test_ex6_13_reserved_directives", "event": "ok", "exec_time": 0.000113625 }
+{ "type": "test", "event": "started", "name": "test_ex6_28_non_specific_tags" }
+{ "type": "test", "name": "test_ex6_1_indentation_spaces", "event": "ok", "exec_time": 0.000046917 }
+{ "type": "test", "event": "started", "name": "test_ex6_29_node_anchors" }
+{ "type": "test", "name": "test_ex6_20_tag_handles", "event": "ok", "exec_time": 0.000051875 }
+{ "type": "test", "event": "started", "name": "test_ex6_2_indentation_indicators" }
+{ "type": "test", "name": "test_ex6_22_global_tag_prefix", "event": "ok", "exec_time": 0.000021584 }
+{ "type": "test", "event": "started", "name": "test_ex6_3_separation_spaces" }
+{ "type": "test", "name": "test_ex6_21_local_tag_prefix", "event": "ok", "exec_time": 0.000078583 }
+{ "type": "test", "event": "started", "name": "test_ex6_4_line_prefixes" }
+{ "type": "test", "name": "test_ex6_23_node_properties", "event": "ok", "exec_time": 0.000022 }
+{ "type": "test", "event": "started", "name": "test_ex6_5_empty_lines" }
+{ "type": "test", "name": "test_ex6_24_verbatim_tags", "event": "ok", "exec_time": 0.000016292 }
+{ "type": "test", "event": "started", "name": "test_ex6_6_line_folding" }
+{ "type": "test", "name": "test_ex6_26_tag_shorthands", "event": "ok", "exec_time": 0.0000255 }
+{ "type": "test", "event": "started", "name": "test_ex6_7_block_folding" }
+{ "type": "test", "name": "test_ex6_28_non_specific_tags", "event": "ok", "exec_time": 0.000049625 }
+{ "type": "test", "event": "started", "name": "test_ex6_8_flow_folding" }
+{ "type": "test", "name": "test_ex6_29_node_anchors", "event": "ok", "exec_time": 0.000054958 }
+{ "type": "test", "event": "started", "name": "test_ex6_9_separated_comment" }
+{ "type": "test", "name": "test_ex6_2_indentation_indicators", "event": "ok", "exec_time": 0.000045333 }
+{ "type": "test", "event": "started", "name": "test_ex7_11_plain_implicit_keys" }
+{ "type": "test", "name": "test_ex6_3_separation_spaces", "event": "ok", "exec_time": 0.000018917 }
+{ "type": "test", "event": "started", "name": "test_ex7_12_plain_lines" }
+{ "type": "test", "name": "test_ex6_4_line_prefixes", "event": "ok", "exec_time": 0.000023833 }
+{ "type": "test", "event": "started", "name": "test_ex7_13_flow_sequence" }
+{ "type": "test", "name": "test_ex6_5_empty_lines", "event": "ok", "exec_time": 0.000020167 }
+{ "type": "test", "event": "started", "name": "test_ex7_14_flow_sequence_entries" }
+{ "type": "test", "name": "test_ex6_6_line_folding", "event": "ok", "exec_time": 0.000009917 }
+{ "type": "test", "event": "started", "name": "test_ex7_15_flow_mappings" }
+{ "type": "test", "name": "test_ex6_7_block_folding", "event": "ok", "exec_time": 0.000011459 }
+{ "type": "test", "event": "started", "name": "test_ex7_16_flow_mapping_entries" }
+{ "type": "test", "name": "test_ex6_8_flow_folding", "event": "ok", "exec_time": 0.000010292 }
+{ "type": "test", "event": "started", "name": "test_ex7_18_flow_mapping_adjacent_values" }
+{ "type": "test", "name": "test_ex6_9_separated_comment", "event": "ok", "exec_time": 0.000010667 }
+{ "type": "test", "event": "started", "name": "test_ex7_19_single_pair_flow_mappings" }
+{ "type": "test", "name": "test_ex7_11_plain_implicit_keys", "event": "ok", "exec_time": 0.000019708 }
+{ "type": "test", "event": "started", "name": "test_ex7_1_alias_nodes" }
+{ "type": "test", "name": "test_ex7_12_plain_lines", "event": "ok", "exec_time": 0.000061 }
+{ "type": "test", "event": "started", "name": "test_ex7_20_single_pair_explicit_entry" }
+{ "type": "test", "name": "test_ex7_13_flow_sequence", "event": "ok", "exec_time": 0.00005475 }
+{ "type": "test", "event": "started", "name": "test_ex7_23_flow_content" }
+{ "type": "test", "name": "test_ex7_14_flow_sequence_entries", "event": "ok", "exec_time": 0.000031833 }
+{ "type": "test", "event": "started", "name": "test_ex7_24_flow_nodes" }
+{ "type": "test", "name": "test_ex7_18_flow_mapping_adjacent_values", "event": "ok", "exec_time": 0.00002125 }
+{ "type": "test", "event": "started", "name": "test_ex7_3_completely_empty_nodes" }
+{ "type": "test", "name": "test_ex7_19_single_pair_flow_mappings", "event": "ok", "exec_time": 0.000014583 }
+{ "type": "test", "event": "started", "name": "test_ex7_4_double_quoted_implicit_keys" }
+{ "type": "test", "name": "test_ex7_16_flow_mapping_entries", "event": "ok", "exec_time": 0.000069375 }
+{ "type": "test", "event": "started", "name": "test_ex7_5_double_quoted_line_breaks" }
+{ "type": "test", "name": "test_ex7_15_flow_mappings", "event": "ok", "exec_time": 0.000085583 }
+{ "type": "test", "event": "started", "name": "test_ex7_6_double_quoted_lines" }
+{ "type": "test", "name": "test_ex7_1_alias_nodes", "event": "ok", "exec_time": 0.000032917 }
+{ "type": "test", "event": "started", "name": "test_ex7_7_single_quoted_characters" }
+{ "type": "test", "name": "test_ex7_20_single_pair_explicit_entry", "event": "ok", "exec_time": 0.000039 }
+{ "type": "test", "event": "started", "name": "test_ex7_8_single_quoted_implicit_keys" }
+{ "type": "test", "name": "test_ex7_23_flow_content", "event": "ok", "exec_time": 0.000061542 }
+{ "type": "test", "event": "started", "name": "test_ex7_9_single_quoted_lines" }
+{ "type": "test", "name": "test_ex7_24_flow_nodes", "event": "ok", "exec_time": 0.000073667 }
+{ "type": "test", "event": "started", "name": "test_ex8_10_folded_lines" }
+{ "type": "test", "name": "test_ex7_3_completely_empty_nodes", "event": "ok", "exec_time": 0.000048625 }
+{ "type": "test", "event": "started", "name": "test_ex8_11_more_indented_lines" }
+{ "type": "test", "name": "test_ex7_4_double_quoted_implicit_keys", "event": "ok", "exec_time": 0.000054917 }
+{ "type": "test", "event": "started", "name": "test_ex8_12_empty_separation_lines" }
+{ "type": "test", "name": "test_ex7_5_double_quoted_line_breaks", "event": "ok", "exec_time": 0.000045167 }
+{ "type": "test", "event": "started", "name": "test_ex8_13_final_empty_lines" }
+{ "type": "test", "name": "test_ex7_6_double_quoted_lines", "event": "ok", "exec_time": 0.000036333 }
+{ "type": "test", "event": "started", "name": "test_ex8_14_block_sequence" }
+{ "type": "test", "name": "test_ex7_7_single_quoted_characters", "event": "ok", "exec_time": 0.000028 }
+{ "type": "test", "event": "started", "name": "test_ex8_15_block_sequence_entry_types" }
+{ "type": "test", "name": "test_ex7_8_single_quoted_implicit_keys", "event": "ok", "exec_time": 0.000052417 }
+{ "type": "test", "event": "started", "name": "test_ex8_16_block_mappings" }
+{ "type": "test", "name": "test_ex7_9_single_quoted_lines", "event": "ok", "exec_time": 0.000036958 }
+{ "type": "test", "event": "started", "name": "test_ex8_17_explicit_block_mapping_entries" }
+{ "type": "test", "name": "test_ex8_10_folded_lines", "event": "ok", "exec_time": 0.000062 }
+{ "type": "test", "event": "started", "name": "test_ex8_18_implicit_block_mapping_entries" }
+{ "type": "test", "name": "test_ex8_12_empty_separation_lines", "event": "ok", "exec_time": 0.000051416 }
+{ "type": "test", "event": "started", "name": "test_ex8_19_compact_block_mappings" }
+{ "type": "test", "name": "test_ex8_11_more_indented_lines", "event": "ok", "exec_time": 0.000049458 }
+{ "type": "test", "event": "started", "name": "test_ex8_1_block_scalar_header" }
+{ "type": "test", "name": "test_ex8_13_final_empty_lines", "event": "ok", "exec_time": 0.000046542 }
+{ "type": "test", "event": "started", "name": "test_ex8_20_block_node_types" }
+{ "type": "test", "name": "test_ex8_14_block_sequence", "event": "ok", "exec_time": 0.000051208 }
+{ "type": "test", "event": "started", "name": "test_ex8_22_block_collection_nodes" }
+{ "type": "test", "name": "test_ex8_16_block_mappings", "event": "ok", "exec_time": 0.000039375 }
+{ "type": "test", "event": "started", "name": "test_ex8_4_chomping_final_line_break" }
+{ "type": "test", "name": "test_ex8_15_block_sequence_entry_types", "event": "ok", "exec_time": 0.000066667 }
+{ "type": "test", "event": "started", "name": "test_ex8_6_empty_scalar_chomping" }
+{ "type": "test", "name": "test_ex8_18_implicit_block_mapping_entries", "event": "ok", "exec_time": 0.000057125 }
+{ "type": "test", "event": "started", "name": "test_ex8_7_literal_scalar" }
+{ "type": "test", "name": "test_ex8_17_explicit_block_mapping_entries", "event": "ok", "exec_time": 0.000060584 }
+{ "type": "test", "event": "started", "name": "test_ex8_8_literal_content" }
+{ "type": "test", "name": "test_ex8_19_compact_block_mappings", "event": "ok", "exec_time": 0.000061291 }
+{ "type": "test", "event": "started", "name": "test_ex8_9_folded_scalar" }
+{ "type": "test", "name": "test_ex8_1_block_scalar_header", "event": "ok", "exec_time": 0.000081584 }
+{ "type": "test", "event": "started", "name": "test_mapvec_legal" }
+{ "type": "test", "name": "test_ex8_20_block_node_types", "event": "ok", "exec_time": 0.000057791 }
+{ "type": "test", "name": "test_ex8_22_block_collection_nodes", "event": "ok", "exec_time": 0.00008725 }
+{ "type": "test", "name": "test_ex8_4_chomping_final_line_break", "event": "ok", "exec_time": 0.000055292 }
+{ "type": "test", "name": "test_ex8_7_literal_scalar", "event": "ok", "exec_time": 0.000023667 }
+{ "type": "test", "name": "test_ex8_8_literal_content", "event": "ok", "exec_time": 0.000029375 }
+{ "type": "test", "name": "test_ex8_9_folded_scalar", "event": "ok", "exec_time": 0.000023583 }
+{ "type": "test", "name": "test_ex8_6_empty_scalar_chomping", "event": "ok", "exec_time": 0.000083709 }
+{ "type": "test", "name": "test_mapvec_legal", "event": "ok", "exec_time": 0.000156958 }
+{ "type": "suite", "event": "ok", "passed": 93, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.01245325 }
+     Running tests/test_round_trip.rs (target/debug/build/yaml-rust2/45347f8253e1e7f2/out/test_round_trip-45347f8253e1e7f2)
+{ "type": "suite", "event": "started", "test_count": 10 }
+{ "type": "test", "event": "started", "name": "test_colon_in_string" }
+{ "type": "test", "event": "started", "name": "test_crlf" }
+{ "type": "test", "event": "started", "name": "test_escape_character" }
+{ "type": "test", "event": "started", "name": "test_issue133" }
+{ "type": "test", "event": "started", "name": "test_multiline_inner_newline" }
+{ "type": "test", "event": "started", "name": "test_multiline_leading_newline" }
+{ "type": "test", "event": "started", "name": "test_multiline_noline" }
+{ "type": "test", "event": "started", "name": "test_multiline_trailing_newline" }
+{ "type": "test", "name": "test_escape_character", "event": "ok", "exec_time": 0.000219209 }
+{ "type": "test", "event": "started", "name": "test_newline" }
+{ "type": "test", "name": "test_multiline_inner_newline", "event": "ok", "exec_time": 0.000205 }
+{ "type": "test", "event": "started", "name": "test_numberlike_strings" }
+{ "type": "test", "name": "test_issue133", "event": "ok", "exec_time": 0.00023075 }
+{ "type": "test", "name": "test_multiline_trailing_newline", "event": "ok", "exec_time": 0.000178167 }
+{ "type": "test", "name": "test_colon_in_string", "event": "ok", "exec_time": 0.000273917 }
+{ "type": "test", "name": "test_multiline_leading_newline", "event": "ok", "exec_time": 0.0002395 }
+{ "type": "test", "name": "test_crlf", "event": "ok", "exec_time": 0.000278375 }
+{ "type": "test", "name": "test_multiline_noline", "event": "ok", "exec_time": 0.000261375 }
+{ "type": "test", "name": "test_newline", "event": "ok", "exec_time": 0.000016666 }
+{ "type": "test", "name": "test_numberlike_strings", "event": "ok", "exec_time": 0.000123917 }
+{ "type": "suite", "event": "ok", "passed": 10, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.000594959 }
+     Running tests/yaml-test-suite.rs (target/debug/build/yaml-rust2/1d810bd8b41c508a/out/yaml_test_suite-1d810bd8b41c508a)
+error: unexpected argument '--report-time' found
+
+  tip: to pass '--report-time' as a value, use '-- --report-time'
+
+Usage: yaml_test_suite-1d810bd8b41c508a -Z <UNSTABLE_FLAGS> --format <pretty|terse|json> [FILTER]
+
+For more information, try '--help'.
+error: test failed, to rerun pass `--test yaml-test-suite`
+
+Caused by:
+  process didn't exit successfully: `target/debug/build/yaml-rust2/1d810bd8b41c508a/out/yaml_test_suite-1d810bd8b41c508a -Z unstable-options --format json --report-time` (exit status: 2)
+   Doc-tests yaml_rust2
+{ "type": "suite", "event": "started", "test_count": 9 }
+{ "type": "test", "event": "started", "name": "src/emitter.rs - emitter::YamlEmitter (line 38)" }
+{ "type": "test", "event": "started", "name": "src/emitter.rs - emitter::YamlEmitter<'a>::multiline_strings (line 159)" }
+{ "type": "test", "event": "started", "name": "src/lib.rs - (line 19)" }
+{ "type": "test", "event": "started", "name": "src/parser.rs - parser::EventReceiver (line 167)" }
+{ "type": "test", "event": "started", "name": "src/yaml.rs - yaml::Yaml (line 18)" }
+{ "type": "test", "event": "started", "name": "src/yaml.rs - yaml::Yaml::from_str (line 673)" }
+{ "type": "test", "event": "started", "name": "src/yaml.rs - yaml::Yaml::into_iter (line 832)" }
+{ "type": "test", "event": "started", "name": "src/yaml.rs - yaml::Yaml::or (line 640)" }
+{ "type": "test", "name": "src/emitter.rs - emitter::YamlEmitter (line 38)", "event": "ok", "exec_time": 0.009441917 }
+{ "type": "test", "event": "started", "name": "src/yaml.rs - yaml::encoding::YamlDecoder (line 351)" }
+{ "type": "test", "name": "src/lib.rs - (line 19)", "event": "ok", "exec_time": 0.009107792 }
+{ "type": "test", "name": "src/parser.rs - parser::EventReceiver (line 167)", "event": "ok", "exec_time": 0.008952291 }
+{ "type": "test", "name": "src/emitter.rs - emitter::YamlEmitter<'a>::multiline_strings (line 159)", "event": "ok", "exec_time": 0.009286167 }
+{ "type": "test", "name": "src/yaml.rs - yaml::Yaml (line 18)", "event": "ok", "exec_time": 0.00888425 }
+{ "type": "test", "name": "src/yaml.rs - yaml::Yaml::from_str (line 673)", "event": "ok", "exec_time": 0.009197042 }
+{ "type": "test", "name": "src/yaml.rs - yaml::Yaml::into_iter (line 832)", "event": "ok", "exec_time": 0.009568666 }
+{ "type": "test", "name": "src/yaml.rs - yaml::Yaml::or (line 640)", "event": "ok", "exec_time": 0.011167375 }
+{ "type": "test", "name": "src/yaml.rs - yaml::encoding::YamlDecoder (line 351)", "event": "ok", "exec_time": 0.003255958 }
+{ "type": "suite", "event": "ok", "passed": 9, "failed": 0, "ignored": 0, "measured": 0, "filtered_out": 0, "exec_time": 0.014773125 }
+{ "type": "report", "total_time": 0.422979833, "compilation_time": 0.206660083 }
+error: 1 target failed:
+    `--test yaml-test-suite`

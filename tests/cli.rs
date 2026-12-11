@@ -644,3 +644,44 @@ fn binary_with_no_test_events_is_not_dropped_or_aborted() {
         "{text}"
     );
 }
+
+#[test]
+fn hint_for_libtest_mimic_and_report_time() {
+    let output = run(&fixture("libtest-mimic-report-time.txt"), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stdout(&output);
+    assert!(
+        text.contains("ABORT  yaml-rust2 test yaml-test-suite"),
+        "{text}"
+    );
+    assert!(
+        text.contains("rerun: cargo test --test yaml-test-suite\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Hint: a test harness rejected an argument."),
+        "{text}"
+    );
+    assert!(
+        text.contains("175 passed, 0 failed, 0 skipped in"),
+        "{text}"
+    );
+}
+
+#[test]
+fn no_rejected_argument_hint_for_test_output() {
+    let input = concat!(
+        "     Running unittests src/lib.rs (target/debug/build/demo/1/out/demo-1)\n",
+        r#"{ "type": "suite", "event": "started", "test_count": 1 }"#,
+        "\n",
+        r#"{ "type": "test", "event": "started", "name": "t" }"#,
+        "\n",
+        "error: unexpected argument '--x' found\n",
+        r#"{ "type": "test", "event": "ok", "name": "t" }"#,
+        "\n",
+        r#"{ "type": "suite", "event": "ok", "passed": 1, "failed": 0 }"#,
+        "\n",
+    );
+    let text = stdout(&run(input, &[]));
+    assert!(!text.contains("rejected an argument"), "{text}");
+}

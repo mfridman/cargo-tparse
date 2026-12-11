@@ -552,13 +552,12 @@ fn hints(out: &mut String, report: &Report, format: Format, no_times: bool) {
     if report.targets.iter().any(|t| t.is_anonymous()) {
         hints.push("package and target names come from cargo's stderr. Pipe it with 2>&1, and do not use -q.");
     }
-    let rejected = "unexpected argument, found";
-    if report
-        .targets
-        .iter()
-        .any(|t| t.output.iter().any(|l| l.contains(rejected)))
-    {
-        hints.push("a test harness rejected an argument. Cargo gives the same arguments to all test binaries, and libtest2 harnesses do not accept --report-time. They show test times without it.");
+    if report.targets.iter().any(|t| {
+        t.tests.is_empty()
+            && t.status() != Status::Pass
+            && t.output.iter().any(|l| l.contains("unexpected argument"))
+    }) {
+        hints.push("a test harness rejected an argument. Cargo gives the same arguments to all test binaries, and custom harnesses (harness = false) such as libtest2 and libtest-mimic do not accept --report-time. Leave it out: libtest2 shows test times without it.");
     }
     if report.silent_targets > 0 {
         hints.push("a test binary wrote no test events, so its tests do not show. For example a custom harness (harness = false) with no JSON output.");

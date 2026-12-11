@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Show the hint for a rejected argument for libtest-mimic harnesses too. They reject `--report-time` with another message than libtest2
+
 ## [v0.3.0] - 2026-12-11
 
 - Read the experimental libtest-json format of RFC 3558 that libtest2 harnesses (`harness = false`) write, next to libtest's format. Before, such a target was dropped or showed as `ABORT`, and `cargo tparse` exited 1 for a run that passed
