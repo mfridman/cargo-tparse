@@ -1,10 +1,18 @@
-//! Remove terminal escape sequences from text.
+//! Remove terminal escape sequences from text, for example colors from
+//! CARGO_TERM_COLOR=always or hyperlinks.
+//!
+//! - CSI, for example "ESC[1;32m": parameters up to a final byte from '@'
+//!   to '~'.
+//! - OSC, for example a hyperlink: up to BEL or "ESC\".
+//! - Other sequences: one more character.
+//!
+//! `printable` also removes control characters, except new lines and tabs.
+//! A terminal or a stream filter can hide control characters, so text that
+//! must keep its shape, such as Markdown, must not have them.
 
 const ESC: char = '\x1b';
 const BEL: char = '\x07';
 
-/// Remove ANSI escape sequences, for example colors from
-/// CARGO_TERM_COLOR=always or hyperlinks.
 pub fn strip(text: &str) -> String {
     if !text.contains(ESC) {
         return text.to_string();
@@ -17,8 +25,6 @@ pub fn strip(text: &str) -> String {
             continue;
         }
         match chars.next() {
-            // CSI, for example "ESC[1;32m": parameters up to a final byte
-            // from '@' to '~'.
             Some('[') => {
                 while let Some(&c) = chars.peek() {
                     if !(' '..='?').contains(&c) {
@@ -30,7 +36,6 @@ pub fn strip(text: &str) -> String {
                     chars.next();
                 }
             }
-            // OSC, for example a hyperlink: up to BEL or "ESC\".
             Some(']') => {
                 while let Some(c) = chars.next() {
                     if c == BEL {
@@ -44,16 +49,12 @@ pub fn strip(text: &str) -> String {
                     }
                 }
             }
-            // Other sequences have one more character.
             _ => {}
         }
     }
     out
 }
 
-/// Remove escape sequences and control characters, except new lines and
-/// tabs. A terminal or a stream filter can hide control characters, so text
-/// that must keep its shape, such as Markdown, must not have them.
 pub fn printable(text: &str) -> String {
     strip(text)
         .chars()

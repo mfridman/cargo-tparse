@@ -1,3 +1,24 @@
+//! `cargo tparse` reads `cargo test` JSON output from stdin and prints a
+//! summary.
+//!
+//! - Cargo runs "cargo-tparse tparse [args]" for "cargo tparse [args]", so
+//!   the first argument "tparse" is removed.
+//! - Exit codes: 0 when all targets passed; 1 when a target failed, the
+//!   input has no test events, or stdout closed early (for example
+//!   "cargo tparse | head", so the results are not known); 2 for other
+//!   errors.
+//! - With no test events (usually a build error), the lines from cargo are
+//!   printed as they are.
+//! - Colors are on for a terminal and off for a pipe or file. NO_COLOR and
+//!   CLICOLOR_FORCE change this.
+//! - The total time shows only when stdin is a pipe: cargo and cargo tparse
+//!   start at the same time, so it is a live run. Input from a file is saved
+//!   output, and its total time means nothing.
+//! - With --progress, a cargo status line is read before the parser reads
+//!   the line, because while a test binary runs, a line like a status line
+//!   is test output. A progress line prints when a target finishes, before
+//!   the status line of the same input line.
+
 mod ansi;
 mod package;
 mod parse;
@@ -50,7 +71,6 @@ struct Args {
 }
 
 fn main() -> ExitCode {
-    // Cargo runs "cargo-tparse tparse [args]" for "cargo tparse [args]".
     let mut args: Vec<OsString> = std::env::args_os().collect();
     if args.get(1).is_some_and(|arg| arg == "tparse") {
         args.remove(1);
@@ -59,7 +79,6 @@ fn main() -> ExitCode {
     match run(&args) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
-        // For example "cargo tparse | head". The results are not known.
         Err(err) if err.kind() == io::ErrorKind::BrokenPipe => ExitCode::from(1),
         Err(err) => {
             eprintln!("cargo-tparse: {err}");
@@ -68,9 +87,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Run returns false when a target failed or the input has no test events.
 fn run(args: &Args) -> io::Result<bool> {
-    // Cargo and cargo tparse start at the same time in a pipe.
     let start = Instant::now();
     let stdin = io::stdin();
     if stdin.is_terminal() {
@@ -78,13 +95,10 @@ fn run(args: &Args) -> io::Result<bool> {
             "no input; pipe test output to cargo tparse:\n  {RUN}"
         )));
     }
-    // Colors are on for a terminal and off for a pipe or file. NO_COLOR and
-    // CLICOLOR_FORCE change this.
     let mut stdout = AutoStream::new(io::stdout(), ColorChoice::Auto);
 
     let report = read(stdin.lock(), args.progress, &mut stdout)?;
     if report.targets.is_empty() {
-        // Usually a build error. Show what cargo printed.
         for line in &report.other_lines {
             writeln!(stdout, "{line}")?;
         }
@@ -106,8 +120,6 @@ fn run(args: &Args) -> io::Result<bool> {
     Ok(!report.failed())
 }
 
-/// Input from a pipe can be a live cargo run. Input from a file is saved
-/// output, so its total time means nothing.
 #[cfg(unix)]
 fn is_pipe(stdin: &io::Stdin) -> bool {
     use std::os::fd::AsFd;
@@ -128,8 +140,6 @@ fn read(mut input: impl BufRead, progress: bool, stdout: &mut impl Write) -> io:
     while input.read_until(b'\n', &mut buf)? > 0 {
         let line = String::from_utf8_lossy(&buf);
         let line = line.trim_end_matches(['\n', '\r']);
-        // Get the status before the parser reads the line: while a test
-        // binary runs, a line like a status line is test output.
         let status = if progress {
             parser.cargo_status(line)
         } else {
@@ -138,7 +148,6 @@ fn read(mut input: impl BufRead, progress: bool, stdout: &mut impl Write) -> io:
         let finished = parser.line(line);
         if progress {
             print_progress(&mut parser, finished, stdout)?;
-            // Show that cargo is still building, before any test runs.
             if let Some(status) = status {
                 writeln!(stdout, "{}", render::status_line(&status))?;
                 stdout.flush()?;
@@ -153,7 +162,6 @@ fn read(mut input: impl BufRead, progress: bool, stdout: &mut impl Write) -> io:
     Ok(parser.finish())
 }
 
-/// Print the progress line of a target that finished, if it ran tests.
 fn print_progress(
     parser: &mut Parser,
     finished: Option<usize>,
