@@ -108,7 +108,7 @@ pub fn progress_line(target: &Target) -> String {
         .unwrap_or_default();
     format!(
         "{}  {}{failed}{elapsed}",
-        status.padded(5, false),
+        status.padded(5, Align::Left),
         place(target)
     )
 }
@@ -237,7 +237,7 @@ fn block(
             }
         }
         Format::Table => {
-            let status = status_cell(status).padded(0, false);
+            let status = status_cell(status).padded(0, Align::Left);
             match name {
                 Some(name) => {
                     let _ = writeln!(out, "{status}  {BOLD}{name}{BOLD:#}  {DIM}{place}{DIM:#}\n");
@@ -329,13 +329,19 @@ fn target_table(report: &Report, sort: Sort) -> Table {
         targets.sort_by(|a, b| slowest_first(a.elapsed(), b.elapsed()));
     }
     let show_filtered = targets.iter().any(|t| t.filtered_out() > 0);
-    let mut headers = vec![
-        "Status", "Elapsed", "Package", "Target", "Pass", "Fail", "Skip",
+    let mut columns = vec![
+        ("Status", Align::Left),
+        ("Elapsed", Align::Right),
+        ("Package", Align::Left),
+        ("Target", Align::Left),
+        ("Pass", Align::Right),
+        ("Fail", Align::Right),
+        ("Skip", Align::Right),
     ];
     if show_filtered {
-        headers.push("Filtered");
+        columns.push(("Filtered", Align::Right));
     }
-    let mut table = Table::new(&headers, &[1, 4, 5, 6, 7]);
+    let mut table = Table::new(&columns);
     for target in &targets {
         let failed = target.count(Status::Fail) + target.count(Status::Abort);
         let mut row = vec![
@@ -369,7 +375,12 @@ fn sorted_packages(report: &Report, sort: Sort) -> Vec<package::Package<'_>> {
 /// are in the same order as in the package table. It also returns the number
 /// of passed tests that have a time, shown or not.
 fn slow_table(report: &Report, sort: Sort, count: usize) -> (Table, usize) {
-    let mut table = Table::new(&["Elapsed", "Package", "Target", "Test"], &[0]);
+    let mut table = Table::new(&[
+        ("Elapsed", Align::Right),
+        ("Package", Align::Left),
+        ("Target", Align::Left),
+        ("Test", Align::Left),
+    ]);
     let mut timed = 0;
     if count == 0 {
         return (table, timed);
@@ -400,13 +411,19 @@ fn slow_table(report: &Report, sort: Sort, count: usize) -> (Table, usize) {
 fn package_table(report: &Report, sort: Sort) -> Table {
     let packages = sorted_packages(report, sort);
     let show_filtered = packages.iter().any(|p| p.filtered_out() > 0);
-    let mut headers = vec![
-        "Status", "Elapsed", "Package", "Targets", "Pass", "Fail", "Skip",
+    let mut columns = vec![
+        ("Status", Align::Left),
+        ("Elapsed", Align::Right),
+        ("Package", Align::Left),
+        ("Targets", Align::Right),
+        ("Pass", Align::Right),
+        ("Fail", Align::Right),
+        ("Skip", Align::Right),
     ];
     if show_filtered {
-        headers.push("Filtered");
+        columns.push(("Filtered", Align::Right));
     }
-    let mut table = Table::new(&headers, &[1, 3, 4, 5, 6, 7]);
+    let mut table = Table::new(&columns);
     for package in &packages {
         let failed = package.count(Status::Fail) + package.count(Status::Abort);
         let mut row = vec![
@@ -566,6 +583,12 @@ fn status_cell(status: Status) -> Cell {
     Cell::styled(status_text(status), style)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Align {
+    Left,
+    Right,
+}
+
 struct Cell {
     text: String,
     style: Style,
@@ -583,30 +606,28 @@ impl Cell {
         }
     }
 
-    fn padded(&self, width: usize, right: bool) -> String {
+    fn padded(&self, width: usize, align: Align) -> String {
         let pad = " ".repeat(width.saturating_sub(self.text.width()));
         let style = self.style;
-        if right {
-            format!("{pad}{style}{}{style:#}", self.text)
-        } else {
-            format!("{style}{}{style:#}{pad}", self.text)
+        match align {
+            Align::Left => format!("{style}{}{style:#}{pad}", self.text),
+            Align::Right => format!("{pad}{style}{}{style:#}", self.text),
         }
     }
 }
 
 struct Table {
     headers: Vec<String>,
-    right: Vec<bool>,
+    align: Vec<Align>,
     rows: Vec<Vec<Cell>>,
 }
 
 impl Table {
-    /// A table with the given columns aligned to the right.
-    fn new(headers: &[&str], right: &[usize]) -> Self {
-        let right = (0..headers.len()).map(|i| right.contains(&i)).collect();
+    /// A table with a header and an alignment for each column.
+    fn new(columns: &[(&str, Align)]) -> Self {
         Self {
-            headers: headers.iter().map(|h| h.to_string()).collect(),
-            right,
+            headers: columns.iter().map(|(h, _)| h.to_string()).collect(),
+            align: columns.iter().map(|&(_, a)| a).collect(),
             rows: Vec::new(),
         }
     }
@@ -641,8 +662,8 @@ impl Table {
         let cells: Vec<String> = row
             .iter()
             .zip(widths)
-            .zip(&self.right)
-            .map(|((cell, width), right)| cell.padded(*width, *right))
+            .zip(&self.align)
+            .map(|((cell, &width), &align)| cell.padded(width, align))
             .collect();
         let _ = writeln!(out, "│ {} │", cells.join(" │ "));
     }
@@ -651,9 +672,12 @@ impl Table {
         let headers: Vec<String> = self.headers.iter().map(|h| markdown_escape(h)).collect();
         let _ = writeln!(out, "| {} |", headers.join(" | "));
         let aligns: Vec<&str> = self
-            .right
+            .align
             .iter()
-            .map(|right| if *right { "---:" } else { "---" })
+            .map(|align| match align {
+                Align::Left => "---",
+                Align::Right => "---:",
+            })
             .collect();
         let _ = writeln!(out, "| {} |", aligns.join(" | "));
         for row in &self.rows {
