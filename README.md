@@ -62,4 +62,4 @@ Options:
 
 - [Examples](docs/examples.md): find slow packages and tests, see progress, write a GitHub Actions summary, read saved output.
 - [Times](docs/times.md): what `Elapsed`, `build`, and `total` count.
-- [Limits](docs/limits.md): `--nocapture`, `cargo test -q`, and package names on older cargo.
+- [Limits](docs/limits.md): `--nocapture`, `cargo test -q`, custom harnesses (libtest2), and package names on older cargo.
