@@ -7,14 +7,18 @@
 //!
 //! A weekly workflow runs them and opens an issue when one fails. If a change
 //! is expected, set CANARY_UPDATE=1 to write the files from the new output.
+//!
+//! Cargo runs with stdout and stderr in one stream, the same as "2>&1" in
+//! the README command. The files hold the keys of each kind of JSON event
+//! (for example "test failed: event message name type"), and the parts of
+//! the report that do not change from run to run: status lines, rerun
+//! commands, table rows without the time, and the totals.
 
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// Run "cargo test" in canary/ with stdout and stderr in one stream, the same
-/// as "2>&1" in the README command.
 fn cargo_test(test_args: &[&str], bootstrap: bool) -> String {
     let canary = Path::new(env!("CARGO_MANIFEST_DIR")).join("canary");
     let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("canary");
@@ -52,8 +56,6 @@ fn tparse(input: &str) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
-/// The keys of each kind of JSON event, for example
-/// "test failed: event message name type".
 fn shapes(output: &str) -> String {
     let mut shapes = BTreeSet::new();
     for line in output.lines() {
@@ -72,8 +74,6 @@ fn shapes(output: &str) -> String {
     shapes.into_iter().map(|s| s + "\n").collect()
 }
 
-/// The parts of the report that do not change from run to run: status
-/// lines, rerun commands, table rows without the time, and the totals.
 fn summary(report: &str) -> String {
     let mut lines = Vec::new();
     for line in report.lines() {

@@ -1,7 +1,14 @@
+//! End-to-end tests: run the binary on input from tests/testdata/ or on
+//! short inputs, and check stdout, stderr and the exit code.
+//!
+//! The tests of the total time use a live pipe. They wait for the first
+//! progress line before they time anything: then cargo tparse has started
+//! its clock, so a slow process start cannot make the total less than the
+//! time the test waits.
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Output, Stdio};
 
-/// Run cargo-tparse with input on stdin.
 fn run(input: &str, args: &[&str]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cargo-tparse"))
         .args(args)
@@ -84,7 +91,6 @@ fn progress_prints_cargo_status_lines() {
         "     Running tests/api.rs (target/debug/deps/api-0123abcd)\n",
         r#"{ "type": "suite", "event": "started", "test_count": 1 }"#,
         "\n",
-        // Test output while the binary runs is not a status line.
         "   Compiling fake v0.0.0\n",
         r#"{ "type": "test", "name": "works", "event": "ok" }"#,
         "\n",
@@ -98,7 +104,6 @@ fn progress_prints_cargo_status_lines() {
         PASS   test api  0.00s\n\n";
     assert!(text.starts_with(progress), "{text}");
     assert!(!text.contains("fake"), "{text}");
-    // Without --progress, no status lines.
     let text = stdout(&run(input, &[]));
     assert!(!text.contains("Compiling"), "{text}");
 }
@@ -141,8 +146,6 @@ fn rerun_commands_match_cargo_hints() {
     let text = stdout(&run(&fixture("edge.txt"), &[]));
     assert!(text.contains("rerun: cargo test --bin mt -- t::bin_fails --exact"));
     assert!(text.contains("rerun: cargo test --lib -- 'tests::ünïcödé_名前' --exact"));
-    // No --exact for doc tests: rustdoc then matches nothing. Rustdoc splits
-    // the filter on whitespace, so one word of the name selects the test.
     assert!(text.contains("rerun: cargo test --doc -- two\n"), "{text}");
 }
 
@@ -164,19 +167,15 @@ fn doc_rerun_filter_is_the_rarest_word() {
         "\n",
     );
     let text = stdout(&run(input, &[]));
-    // "add" also matches "add_all", so the line is the filter.
     assert!(
         text.contains("rerun: cargo test --doc -- '10)'\n"),
         "{text}"
     );
-    // No word is unique here: "5)" also matches "(line 50)", and the other
-    // words match all four. "5)" selects the fewest tests.
     assert!(text.contains("rerun: cargo test --doc -- '5)'\n"), "{text}");
 }
 
 #[test]
 fn compact_json_and_no_finished_targets() {
-    // Compact JSON (no space after the brace), and a binary that never ends.
     let input = concat!(
         "     Running tests/a.rs (target/debug/deps/a-0001)\n",
         r#"{"type":"suite","event":"started","test_count":1}"#,
@@ -242,7 +241,6 @@ fn zero_tests_show_filtered_count() {
         "\n",
     );
     let output = run(input, &[]);
-    // Same as cargo test: a filter that matches no test is not a failure.
     assert_eq!(output.status.code(), Some(0));
     assert!(stdout(&output).contains("0 passed, 0 failed, 0 skipped, 12 filtered out"));
 }
@@ -393,7 +391,6 @@ fn sort_by_elapsed_puts_the_slowest_first() {
     assert_eq!(order(&by_package), ["alpha-core", "beta", "delta", "gamma"]);
     let slowest = ["--by", "package", "--sort", "elapsed"];
     assert_eq!(order(&slowest), ["alpha-core", "beta", "gamma", "delta"]);
-    // With target rows, the slowest target is "beta test cli".
     let text = stdout(&run(&fixture("workspace-deps.txt"), &["--sort", "elapsed"]));
     let first_row = text
         .lines()
@@ -415,7 +412,6 @@ fn package_rows_in_markdown() {
         text.contains("| --- | ---: | --- | ---: | ---: | ---: | ---: |"),
         "{text}"
     );
-    // The doc target of alpha-core ran no tests, so it does not count.
     assert!(
         text.contains("| FAIL | 0.00s | alpha-core | 1 | 2 | 1 | 0 |"),
         "{text}"
@@ -425,15 +421,12 @@ fn package_rows_in_markdown() {
 #[test]
 fn slow_shows_the_slowest_passed_tests_of_each_package() {
     let text = stdout(&run(&fixture("workspace.txt"), &["--slow", "1"]));
-    // t::fails is the slowest test of alpha-core, but it failed. One test
-    // shows for each package.
     let slow = "│ Elapsed │ Package    │ Target │ Test    │\n\
         ├─────────┼────────────┼────────┼─────────┤\n\
         │   0.00s │ alpha-core │ lib    │ t::fine │\n\
         │   0.00s │ beta       │ bin    │ t::fine │\n\
         └─────────┴────────────┴────────┴─────────┘\n\n┌";
     assert!(text.contains(slow), "{text}");
-    // The table of slow tests comes before the summary table.
     assert!(text.find("│ Test ") < text.find("│ Status "), "{text}");
 }
 
@@ -451,7 +444,6 @@ fn slow_without_test_times_has_a_hint() {
     let text = stdout(&run(&fixture("workspace-deps.txt"), &["--slow", "3"]));
     assert!(!text.contains("│ Test "), "{text}");
     assert!(text.contains("\nHint: test times need libtest's --report-time option."));
-    // No hint without --slow.
     let text = stdout(&run(&fixture("workspace-deps.txt"), &[]));
     assert!(!text.contains("--report-time"), "{text}");
 }
@@ -465,7 +457,6 @@ fn slow_says_how_many_tests_it_hides() {
     let text = stdout(&run(&fixture("single.txt"), &args));
     let note = "Slowest 2 passed tests of each package (2 of 4 shown):\n\n| Elapsed |";
     assert!(text.contains(note), "{text}");
-    // No note when all tests show.
     let text = stdout(&run(&fixture("workspace.txt"), &["--slow", "5"]));
     assert!(text.contains("│ Test "), "{text}");
     assert!(!text.contains("Slowest"), "{text}");
@@ -473,7 +464,6 @@ fn slow_says_how_many_tests_it_hides() {
 
 #[test]
 fn progress_lines_have_guessed_package_names() {
-    // The old layout has no package names in binary paths.
     let text = stdout(&run(&fixture("workspace-deps.txt"), &["--progress"]));
     assert!(text.contains("\nPASS   alpha_core lib  0.01s\n"), "{text}");
     assert!(text.contains("\nPASS   delta bin delta  0.03s\n"), "{text}");
@@ -509,14 +499,9 @@ fn totals_show_total_time_for_a_live_pipe() {
     stdin
         .write_all(fixture("workspace.txt").as_bytes())
         .unwrap();
-    // Wait for the first progress line: then cargo tparse has started its
-    // clock, so the time from here to the end of the input is part of the
-    // total. Without this wait, a slow process start makes the total less
-    // than the sleep.
     let mut out = BufReader::new(child.stdout.take().unwrap());
     let mut text = String::new();
     out.read_line(&mut text).unwrap();
-    // The run goes on for a while after its last line.
     std::thread::sleep(std::time::Duration::from_millis(300));
     drop(stdin);
     out.read_to_string(&mut text).unwrap();
@@ -528,7 +513,6 @@ fn totals_show_total_time_for_a_live_pipe() {
 
 #[test]
 fn totals_show_no_total_for_saved_output_in_a_pipe() {
-    // The tests took 0.31s, so input that ends sooner is saved output.
     let text = stdout(&run(&fixture("single.txt"), &[]));
     assert!(text.contains(" in 0.31s (build 0.00s)\n"), "{text}");
 }
