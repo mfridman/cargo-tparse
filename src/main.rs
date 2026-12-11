@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use anstream::{AutoStream, ColorChoice};
-use clap::{Parser as _, ValueEnum};
+use clap::Parser as _;
 
 use crate::parse::{Parser, Report};
 use crate::render::{Format, Options, Rows, Sort};
@@ -27,16 +27,16 @@ const RUN: &str =
 )]
 struct Args {
     /// Output format
-    #[arg(long, value_enum, default_value_t = FormatArg::Table)]
-    format: FormatArg,
+    #[arg(long, value_enum, default_value_t = Format::Table)]
+    format: Format,
 
     /// Show one row for each test target or for each package
-    #[arg(long, value_enum, default_value_t = ByArg::Target)]
-    by: ByArg,
+    #[arg(long, value_enum, default_value_t = Rows::Target)]
+    by: Rows,
 
     /// Sort rows by name, or by elapsed time with the slowest first
-    #[arg(long, value_enum, default_value_t = SortArg::Name)]
-    sort: SortArg,
+    #[arg(long, value_enum, default_value_t = Sort::Name)]
+    sort: Sort,
 
     /// Show the N slowest passed tests of each package. Test times need
     /// libtest's --report-time option
@@ -47,24 +47,6 @@ struct Args {
     /// finishes
     #[arg(long)]
     progress: bool,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum FormatArg {
-    Table,
-    Markdown,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum ByArg {
-    Target,
-    Package,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum SortArg {
-    Name,
-    Elapsed,
 }
 
 fn main() -> ExitCode {
@@ -114,18 +96,9 @@ fn run(args: &Args) -> io::Result<bool> {
         writeln!(stdout)?;
     }
     let options = Options {
-        format: match args.format {
-            FormatArg::Table => Format::Table,
-            FormatArg::Markdown => Format::Markdown,
-        },
-        rows: match args.by {
-            ByArg::Target => Rows::Target,
-            ByArg::Package => Rows::Package,
-        },
-        sort: match args.sort {
-            SortArg::Name => Sort::Name,
-            SortArg::Elapsed => Sort::Elapsed,
-        },
+        format: args.format,
+        rows: args.by,
+        sort: args.sort,
         slow: args.slow,
         total: is_pipe(&stdin).then(|| start.elapsed().as_secs_f64()),
     };

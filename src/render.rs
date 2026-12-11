@@ -11,24 +11,26 @@ use crate::ansi;
 use crate::package;
 use crate::parse::{Report, Status, Target, Test};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Format {
     Table,
     Markdown,
 }
 
 /// What one row of the summary table shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Rows {
     Target,
     Package,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// Plain comments on the variants: clap would show doc comments as help for
+// each value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Sort {
-    /// By package name, then by target name.
+    // By package name, then by target name.
     Name,
-    /// The slowest first.
+    // The slowest first.
     Elapsed,
 }
 
