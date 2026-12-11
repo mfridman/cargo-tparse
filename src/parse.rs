@@ -15,6 +15,74 @@
 //! Test binaries from libtest2 harnesses write another format, from RFC 3558.
 //! The libtest_json module reads it. Each target has one format: while it
 //! runs, events of the other format are test output.
+//!
+//! Targets and names:
+//!
+//! - Cargo says "unittests" for lib and bin targets. The source path is
+//!   relative to the package. Newer cargo puts binaries in
+//!   ".../build/<package>/<hash>/out/<crate>-<hash>", so the path gives the
+//!   package. Older cargo puts them in ".../deps/<crate>-<hash>", with no
+//!   package. Then the package module guesses it.
+//! - A crate name has `_` where the target name can have `-`, and cargo does
+//!   not accept the crate name for such a target. So a target name from a
+//!   crate name gives a selector (for example "--test api") only when it has
+//!   no `_`. Cargo.toml can give a target a name that is not its file name,
+//!   so the file name stays when it matches the crate name.
+//! - The bin from src/main.rs has the package name, unless Cargo.toml sets
+//!   another. A lib or bin can be at a custom path, for example ripgrep's
+//!   bin at "crates/core/main.rs": it is a lib or bin when cargo says
+//!   "unittests".
+//! - The label of a target in the tables is its kind, for example "lib" or
+//!   "test api". A kind from a cargo selector shows the selector without
+//!   "--".
+//! - With cargo -q there are no header lines. Targets are numbered from 1,
+//!   and doc test names ("src/lib.rs - add (line 1)") show the doc target.
+//!   Doc suites from more than one package can then share a target, and a
+//!   rerun hint's package is right only for the last.
+//! - Cargo's rerun hint gives the real package ("-p") and target name, and
+//!   they replace the names from the header. Only names from cargo go in
+//!   "-p", never a guess.
+//!
+//! Events and state:
+//!
+//! - Events are found before escape sequences are removed: an escape
+//!   sequence with no end can take the first character of an event. Test
+//!   output with no final newline can put text before an event or a rerun
+//!   hint on the same line.
+//! - Event fields are required, so a test's own JSON with the same "type"
+//!   is not an event.
+//! - A suite starts only when no test binary runs. Cargo prints its lines
+//!   (headers, rerun hints, status lines, "Finished") only after a test
+//!   binary exits, so while one runs they are test output.
+//! - libtest starts each test before its result, so a result with no start
+//!   is test output. The last result for a test wins. A copy of a test's own
+//!   start event changes nothing. Other test events, for example "timeout",
+//!   are not results.
+//! - libtest ends a suite after all tests finish. If a test has no result,
+//!   the suite end is test output, unless its counts match the tests with a
+//!   result: then the tests with no result were printed start events.
+//! - Rustdoc can run more than one suite after one "Doc-tests" line. Its
+//!   report, with the time of all doc tests, comes after the last suite.
+//! - A target that finished its suite is done at the next cargo line or at
+//!   the end of the input. Until then, cargo can still say that the binary
+//!   failed, and more doc suites can follow.
+//! - Cargo prints the rerun hint after a test binary exits with a failure.
+//!   If the suite is still open, the binary crashed: the target is done at
+//!   the next cargo line, unless more events reopen it. A binary that failed
+//!   before its first event gets a target from the hint.
+//! - A test can print the rerun hint, or a header line, with --nocapture.
+//!   When more events come for the same target, they reopen it: the earlier
+//!   suite end, the cargo lines and the hint were test output, and the names
+//!   from before the hint come back.
+//! - A header with no events at the end of the input is a binary that was
+//!   still running (ABORT). A header followed by another header is a binary
+//!   that wrote no test events.
+//! - For --progress, a cargo status line is read before the parser takes
+//!   the line. "Running" and "Doc-tests" are not status lines here, because
+//!   the progress line of each target shows them.
+//! - The build time comes from "Finished ... in 1m 14s". Cargo writes
+//!   "29.84s" for less than a minute, and "1m 14s" after. The exit reason
+//!   comes from "process didn't exit successfully: `...` (signal: 6, ...)".
 
 mod libtest_json;
 
@@ -25,7 +93,6 @@ use serde::Deserialize;
 
 use crate::ansi;
 
-/// libtest writes each JSON event with this text at the start.
 const EVENT_START: &str = "{ \"type\": \"";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,31 +100,22 @@ pub enum Status {
     Pass,
     Skip,
     Fail,
-    /// The test binary stopped before it reported a result.
     Abort,
 }
 
-/// What a target is. Its text, for example "test api", is the label that
-/// the tables show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
     Lib,
-    /// A bin. The bin from src/main.rs has no name here when its name is
-    /// the package name.
     Bin(Option<String>),
     Test(String),
     Bench(String),
     Example(String),
     Doc,
-    /// A target with no header line, numbered from 1.
     Anonymous(usize),
-    /// A source path or cargo selector with no other kind. It shows as it is.
     Other(String),
 }
 
 impl Kind {
-    /// The kind from a cargo selector, for example "--test api". The kind
-    /// shows the selector without its leading "--".
     fn from_selector(selector: &str) -> Self {
         let text = selector.trim_start_matches("--");
         let named = |make: fn(String) -> Self| {
@@ -123,8 +181,6 @@ pub enum EventFormat {
     LibtestJson,
 }
 
-/// The end of one libtest suite. Rustdoc can run more than one suite for
-/// one target.
 #[derive(Debug)]
 struct Suite {
     failed: bool,
@@ -134,31 +190,17 @@ struct Suite {
 
 #[derive(Debug)]
 pub struct Target {
-    /// Package name, from cargo's "Running" or "Doc-tests" line, or from the
-    /// "-p" argument in cargo's rerun hint. When cargo does not give it, it
-    /// is a guess from a crate name.
     pub package: Option<String>,
-    /// Cargo gave the package name. A guessed name is not used for "-p".
     pub package_known: bool,
-    /// Crate name of the test binary, or of the lib for a doc target.
     pub krate: Option<String>,
-    /// The target is the bin from src/main.rs.
     pub main_bin: bool,
-    /// What the target is. It shows as a short name, for example "lib" or
-    /// "test api".
     pub kind: Kind,
-    /// Cargo arguments that select this target, for example "--test api".
     pub selector: Option<String>,
-    /// Arguments that cargo printed to rerun this target after a failure.
     pub rerun: Option<String>,
-    /// Why the test binary exited, for example "signal: 6, SIGABRT".
     pub exit_reason: Option<String>,
-    /// Lines that are not test events, printed while this target ran. For
-    /// example test output with --nocapture, or a message before a crash.
     pub output: Vec<String>,
     pub test_count: u64,
     pub finished: bool,
-    /// Cargo said that the test binary failed.
     pub cargo_failed: bool,
     pub tests: Vec<Test>,
     pub format: EventFormat,
@@ -166,18 +208,12 @@ pub struct Target {
     discovered: bool,
     run_started: bool,
     unselected: u64,
-    /// The target came from a header line, not only from events.
     has_header: bool,
-    /// libtest sent "started" events, so a result needs one.
     saw_started: bool,
-    /// Index of the first test of the suite that runs now.
     suite_start: usize,
-    /// Names before a cargo hint changed them, for when the hint was test
-    /// output.
     before_hint: Option<Names>,
 }
 
-/// The names of a target that a cargo hint can change.
 #[derive(Debug)]
 struct Names {
     package: Option<String>,
@@ -200,7 +236,6 @@ impl Target {
         }
     }
 
-    /// A target that ran no tests and did not fail.
     pub fn is_empty(&self) -> bool {
         self.test_count == 0 && self.tests.is_empty() && self.status() == Status::Pass
     }
@@ -231,17 +266,14 @@ impl Target {
         self.kind == Kind::Doc
     }
 
-    /// The target came from a cargo "Running" or "Doc-tests" line.
     pub fn has_header(&self) -> bool {
         self.has_header
     }
 
-    /// The target has no header line, so it has no names.
     pub fn is_anonymous(&self) -> bool {
         matches!(self.kind, Kind::Anonymous(_))
     }
 
-    /// Cargo arguments that run only this target.
     pub fn rerun_args(&self) -> Option<String> {
         if let Some(rerun) = &self.rerun {
             return Some(rerun.clone());
@@ -281,7 +313,6 @@ impl Target {
         }
     }
 
-    /// Use the target name from a cargo hint, for example "--test my-api".
     fn name_from_hint(&mut self, args: &str) {
         self.before_hint = Some(Names {
             package: self.package.clone(),
@@ -290,15 +321,11 @@ impl Target {
             selector: self.selector.clone(),
         });
         let (package, selector) = split_package(args);
-        // With cargo -q, doc suites with no header can come from more than
-        // one package. Then the hint's package is only right for the last.
         let one_package = self.has_header || self.suites.len() <= 1;
         if one_package && let Some(package) = package {
             self.package = Some(package.to_string());
             self.package_known = true;
         }
-        // Cargo knows the target. The binary name has '_' for '-', and a
-        // custom path can make the source path look like another kind.
         if !selector.is_empty() {
             self.kind = Kind::from_selector(&selector);
             self.selector = Some(selector);
@@ -309,12 +336,8 @@ impl Target {
 #[derive(Debug, Default)]
 pub struct Report {
     pub targets: Vec<Target>,
-    /// Lines that are not test events and not from a test binary, for
-    /// example compiler errors.
     pub other_lines: Vec<String>,
-    /// Cargo stopped after the first failed target (no --no-fail-fast).
     pub stopped_early: bool,
-    /// Seconds that cargo took to build, from its "Finished" line.
     pub build_time: Option<f64>,
     pub unknown_events: usize,
     pub silent_targets: usize,
@@ -335,32 +358,17 @@ impl Report {
 #[derive(Debug, Default)]
 pub struct Parser {
     report: Report,
-    /// The last header line, before its suite starts.
     pending: Option<Header>,
-    /// Lines that came after the pending header.
     pending_output: Vec<String>,
-    /// The target whose suite runs now.
     open: Option<usize>,
-    /// The target that gets other lines, from its suite start to the next
-    /// header line.
     current: Option<usize>,
-    /// The target that a late test event can reopen, up to the next header
-    /// line.
     last: Option<usize>,
-    /// Rustdoc can run more than one suite after one "Doc-tests" line.
     doc_continues: bool,
-    /// A target that finished a suite. It is done when the next cargo line
-    /// comes, or at the end of the input.
     done_later: Option<usize>,
-    /// Library crate name to package name, for "Doc-tests <crate>" lines.
     packages: HashMap<String, String>,
     saw_failed_summary: bool,
-    /// A target that a rerun hint closed while its suite ran: a crash, or a
-    /// hint that a test printed.
     crashed: Option<usize>,
-    /// The length of other_lines at that hint.
     other_mark: usize,
-    /// The text of the pending header line.
     pending_line: String,
 }
 
@@ -373,17 +381,10 @@ impl Parser {
         &self.report
     }
 
-    /// Guess the package names that cargo did not give, from the targets
-    /// so far. Call it before a progress line. finish does it again with all
-    /// targets.
     pub fn name_packages(&mut self) {
         crate::package::name_unknown(&mut self.report.targets);
     }
 
-    /// Return a cargo status line, for example "Compiling demo v0.1.0", with
-    /// no colors. While a test binary runs, such lines are test output.
-    /// "Running" and "Doc-tests" are not status lines here: the progress
-    /// line of each target shows them.
     pub fn cargo_status(&self, line: &str) -> Option<String> {
         const VERBS: [&str; 10] = [
             "Adding",
@@ -405,16 +406,12 @@ impl Parser {
         (VERBS.contains(&verb) && !rest.trim().is_empty()).then(|| clean.trim_end().to_string())
     }
 
-    /// Call at the end of the input. It returns a target that finished
-    /// but was not returned yet.
     pub fn flush(&mut self) -> Option<usize> {
         self.done_later.take()
     }
 
     pub fn finish(mut self) -> Report {
         self.close_listed();
-        // A header with no events after it, at the end of the input.
-        // The test binary was still running when the input ended.
         if let Some(header) = self.pending.take() {
             self.push_target(header, 0);
         }
@@ -424,11 +421,7 @@ impl Parser {
         self.report
     }
 
-    /// Handle one line of input. It returns the index of the target that
-    /// finished on this line, if any.
     pub fn line(&mut self, line: &str) -> Option<usize> {
-        // Find events before removing escape sequences: an escape sequence
-        // with no end can take the first character of an event.
         let raw = line.trim();
         if let Some((start, event, text)) = find_event(raw) {
             if start > 0 {
@@ -463,8 +456,6 @@ impl Parser {
             }
             return self.rerun_hint(args);
         }
-        // Cargo prints the next lines only after a test binary exits.
-        // While one runs, they are test output.
         if idle
             && trimmed.starts_with("error: ")
             && (trimmed.ends_with(" target failed:") || trimmed.ends_with(" targets failed:"))
@@ -502,15 +493,10 @@ impl Parser {
         self.done_later.take()
     }
 
-    /// Cargo prints the rerun hint after a test binary exits with a failure.
-    /// A test can also print it with --nocapture. Then more events come for
-    /// the same target, and they reopen it.
     fn rerun_hint(&mut self, args: &str) -> Option<usize> {
-        // The binary failed before its first event, so it has no target yet.
         if let Some(header) = self.pending.take() {
             self.push_target(header, 0);
         }
-        // If the binary crashed, its suite is still open.
         if let Some(open) = self.open.take() {
             self.crashed = Some(open);
             self.other_mark = self.report.other_lines.len();
@@ -522,8 +508,6 @@ impl Parser {
             target.cargo_failed = true;
             target.name_from_hint(args);
         }
-        // A target that finished its suite is done now. A crashed target is
-        // done at the next cargo line, unless more events reopen it.
         let finished = self.done_later.take();
         if finished.is_some() && finished == index {
             return finished;
@@ -567,8 +551,6 @@ impl Parser {
         }
         match event {
             Event::Suite(suite) if suite.event == SuiteKind::Started => {
-                // A suite starts only when no test binary runs. Otherwise
-                // this is test output.
                 if self.open.is_some() {
                     self.other_line(text);
                     return None;
@@ -581,7 +563,6 @@ impl Parser {
                 } else if self.doc_continues
                     && let Some(index) = self.current
                 {
-                    // One more suite for the same doc target.
                     let target = &mut self.report.targets[index];
                     target.finished = false;
                     target.test_count += count;
@@ -601,10 +582,6 @@ impl Parser {
                     return None;
                 };
                 let target = &mut self.report.targets[index];
-                // libtest ends the suite after all tests finish. If a test
-                // has no result, this suite end is test output, unless its
-                // counts match the tests with a result: then the tests with
-                // no result were printed start events.
                 let tests = &target.tests[target.suite_start.min(target.tests.len())..];
                 let running = tests.iter().filter(|t| t.status == Status::Abort).count();
                 if running > 0 {
@@ -631,23 +608,17 @@ impl Parser {
                     filtered_out: suite.filtered_out.unwrap_or(0),
                     elapsed: suite.exec_time,
                 });
-                // With cargo -q there are no "Doc-tests" lines. Doc test
-                // names show the doc target, and more suites can follow.
                 let doc_names = !target.tests.is_empty() && target.tests.iter().all(is_doc_test);
                 if !target.has_header && doc_names {
                     target.kind = Kind::Doc;
                     target.selector.get_or_insert_with(|| "--doc".to_string());
                 }
                 self.doc_continues = target.is_doc();
-                // The target is done at the next cargo line. Cargo can still
-                // say that the binary failed, and more doc suites can follow.
                 self.done_later = Some(index);
                 None
             }
             Event::Test(event) => {
                 if self.open.is_none() {
-                    // A late event for a target that looked crashed, even
-                    // after a header line, or for the last target.
                     let index = match (self.crashed, self.pending.is_some()) {
                         (Some(index), _) => index,
                         (None, false) => self.last?,
@@ -662,7 +633,6 @@ impl Parser {
                 let target = &mut self.report.targets[self.open?];
                 let status = match event.event {
                     TestKind::Started => {
-                        // A test can print a copy of its own start event.
                         let running = |t: &Test| t.name == event.name && t.status == Status::Abort;
                         if target.tests.iter().any(running) {
                             return None;
@@ -675,7 +645,6 @@ impl Parser {
                     TestKind::Ok => Status::Pass,
                     TestKind::Failed => Status::Fail,
                     TestKind::Ignored => Status::Skip,
-                    // For example "timeout", a warning for a slow test.
                     TestKind::Other => return None,
                 };
                 let output = [event.stdout, event.message, event.reason]
@@ -685,12 +654,9 @@ impl Parser {
                     .join("\n");
                 let known = target.tests.iter().any(|t| t.name == event.name);
                 if target.saw_started && !known {
-                    // libtest starts each test before its result. A result
-                    // with no start is test output.
                     self.other_line(text);
                     return None;
                 }
-                // The last result for a test wins.
                 match target.tests.iter_mut().rev().find(|t| t.name == event.name) {
                     Some(test) => {
                         test.status = status;
@@ -704,7 +670,6 @@ impl Parser {
                 }
                 None
             }
-            // Rustdoc's report comes after all suites of one doc target.
             Event::Report(_) if self.open.is_none() => {
                 self.doc_continues = false;
                 None
@@ -717,12 +682,8 @@ impl Parser {
         }
     }
 
-    /// A test event came after its suite ended, or after a rerun hint. The
-    /// earlier end was test output, so the suite still runs. The last suite
-    /// end, cargo lines, and hint were not real.
     fn reopen(&mut self, index: usize) {
         if self.crashed.take() == Some(index) {
-            // A header line and the lines after the hint were test output.
             let mut lines: Vec<String> = self.report.other_lines.drain(self.other_mark..).collect();
             if self.pending.take().is_some() {
                 lines.push(std::mem::take(&mut self.pending_line));
@@ -745,7 +706,6 @@ impl Parser {
             target.selector = names.selector;
         }
         self.doc_continues = target.is_doc();
-        // Cargo lines since the suite end were test output too.
         self.saw_failed_summary = false;
         self.current = Some(index);
         self.last = Some(index);
@@ -754,7 +714,6 @@ impl Parser {
     }
 }
 
-/// Rustdoc names doc tests like "src/lib.rs - add (line 1)".
 fn is_doc_test(test: &Test) -> bool {
     test.name.contains(" - ") && test.name.contains(" (line ") && test.name.ends_with(')')
 }
@@ -764,15 +723,12 @@ fn is_doc_test(test: &Test) -> bool {
 enum Event {
     Suite(SuiteEvent),
     Test(TestEvent),
-    /// The time of all doc tests, at the end of rustdoc's output.
     Report(#[expect(dead_code)] ReportEvent),
     Bench(#[expect(dead_code)] BenchEvent),
     #[serde(other)]
     Other,
 }
 
-// The fields make sure that a test's own JSON with the same "type" is not
-// taken as an event.
 #[derive(Debug, Deserialize)]
 #[expect(dead_code)]
 struct ReportEvent {
@@ -787,7 +743,6 @@ struct BenchEvent {
     median: f64,
 }
 
-/// The "event" field of a suite event.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum SuiteKind {
@@ -810,7 +765,6 @@ struct SuiteEvent {
     exec_time: Option<f64>,
 }
 
-/// The "event" field of a test event.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum TestKind {
@@ -818,7 +772,6 @@ enum TestKind {
     Ok,
     Failed,
     Ignored,
-    /// For example "timeout".
     #[serde(other)]
     Other,
 }
@@ -830,7 +783,6 @@ struct TestEvent {
     exec_time: Option<f64>,
     stdout: Option<String>,
     message: Option<String>,
-    /// For example "time limit exceeded".
     reason: Option<String>,
 }
 
@@ -839,9 +791,6 @@ enum AnyEvent {
     LibtestJson(libtest_json::Event),
 }
 
-/// Find a JSON event in a line. Test output with no final newline can put
-/// text before the event, for example `no newline{ "type": "test", ... }`.
-/// It returns where the event starts, the event, and its text.
 fn find_event(line: &str) -> Option<(usize, AnyEvent, &str)> {
     let first = line.starts_with('{').then_some(0);
     let mut starts: Vec<usize> = first
@@ -868,7 +817,6 @@ fn find_event(line: &str) -> Option<(usize, AnyEvent, &str)> {
 struct Header {
     package: Option<String>,
     package_known: bool,
-    /// Crate name of the test binary, for example "alpha_core".
     krate: Option<String>,
     main_bin: bool,
     kind: Kind,
@@ -876,10 +824,7 @@ struct Header {
 }
 
 impl Header {
-    /// Parse the text after "Running", for example
-    /// "unittests src/lib.rs (target/debug/deps/foo-0123abcd)".
     fn running(rest: &str) -> Self {
-        // Cargo says "unittests" for lib and bin targets.
         let unittests = rest.starts_with("unittests ");
         let rest = rest.strip_prefix("unittests ").unwrap_or(rest);
         let (source, binary) = match rest.rsplit_once(" (") {
@@ -900,8 +845,6 @@ impl Header {
         }
     }
 
-    /// A "Doc-tests <crate>" line. The package is known when the lib's
-    /// binary path gave it. Otherwise the crate name is the guess.
     fn doc(krate: &str, package: Option<&String>) -> Self {
         Self {
             package: Some(package.map_or(krate, String::as_str).to_string()),
@@ -925,9 +868,6 @@ impl Header {
     }
 }
 
-/// Find the package and crate names in a test binary path. Newer cargo puts
-/// binaries in ".../build/<package>/<hash>/out/<crate>-<hash>". Older cargo
-/// puts them in ".../deps/<crate>-<hash>", which has no package name.
 fn binary_names(path: &str) -> (Option<String>, Option<String>) {
     let parts: Vec<&str> = path.split(['/', '\\']).collect();
     let file = parts.last().map(|f| f.trim_end_matches(".exe"));
@@ -940,16 +880,12 @@ fn binary_names(path: &str) -> (Option<String>, Option<String>) {
     (package, krate)
 }
 
-/// The source path is the file at `path` in a package, for example
-/// "src/lib.rs" or "crates/alpha/src/lib.rs".
 fn is_file(source: &str, path: &str) -> bool {
     source
         .strip_suffix(path)
         .is_some_and(|dir| dir.is_empty() || dir.ends_with('/'))
 }
 
-/// The kind and cargo selector of a target, from its source path with '/'
-/// separators. `unittests` is true for a lib or bin target.
 fn target_from_source(
     source: &str,
     package: Option<&str>,
@@ -957,16 +893,12 @@ fn target_from_source(
     unittests: bool,
 ) -> (Kind, Option<String>) {
     let normalize = |name: &str| name.replace('-', "_");
-    // A crate name has '_' where the target name can have '-', and cargo
-    // does not accept the crate name for such a target. So a name from the
-    // crate name gives a selector only when it has no '_'.
     let from_crate = |flag: &str, krate: &str| {
         let selector = format!("{flag} {krate}");
         let known = !krate.contains('_');
         (Kind::from_selector(&selector), known.then_some(selector))
     };
     let bin = |package: Option<&str>| match (package, krate) {
-        // The bin name is the package name unless Cargo.toml sets another.
         (Some(package), Some(krate)) if normalize(package) != normalize(krate) => {
             from_crate("--bin", krate)
         }
@@ -996,9 +928,6 @@ fn target_from_source(
             .next()
             .unwrap_or(rest)
             .trim_end_matches(".rs");
-        // Cargo.toml can give the target a name that is not the file name.
-        // The crate name has '_' for '-', so keep the file name when they
-        // match.
         if let Some(krate) = krate
             && normalize(krate) != normalize(from_source)
         {
@@ -1007,8 +936,6 @@ fn target_from_source(
         let selector = format!("{flag} {from_source}");
         return (Kind::from_selector(&selector), Some(selector));
     }
-    // A lib or bin at a custom path, for example ripgrep's bin at
-    // "crates/core/main.rs".
     let file = source.rsplit('/').next().unwrap_or(source);
     match (unittests, file) {
         (true, "lib.rs") => (Kind::Lib, Some("--lib".to_string())),
@@ -1017,9 +944,6 @@ fn target_from_source(
     }
 }
 
-/// Find cargo's rerun hint, for example "error: test failed, to rerun pass
-/// `--lib`". Test output with no final newline can come before it. It
-/// returns that text and the arguments.
 fn rerun_hint(line: &str) -> Option<(&str, &str)> {
     let starts = [
         "error: test failed, to rerun pass `",
@@ -1032,7 +956,6 @@ fn rerun_hint(line: &str) -> Option<(&str, &str)> {
     })
 }
 
-/// Split "-p alpha --doc" into the package "alpha" and the rest, "--doc".
 fn split_package(args: &str) -> (Option<&str>, String) {
     let mut package = None;
     let mut rest = Vec::new();
@@ -1047,12 +970,9 @@ fn split_package(args: &str) -> (Option<&str>, String) {
     (package, rest.join(" "))
 }
 
-/// Take the build time, in seconds, from cargo's line "Finished `test`
-/// profile [unoptimized + debuginfo] target(s) in 1m 14s".
 fn build_time(line: &str) -> Option<f64> {
     let rest = line.strip_prefix("Finished ")?;
     let (_, time) = rest.rsplit_once(" target(s) in ")?;
-    // Cargo writes "29.84s" for less than a minute, and "1m 14s" after.
     match time.split_once("m ") {
         Some((minutes, seconds)) => {
             let minutes: f64 = minutes.parse().ok()?;
@@ -1063,8 +983,6 @@ fn build_time(line: &str) -> Option<f64> {
     }
 }
 
-/// Take "signal: 6, SIGABRT: process abort signal" from cargo's
-/// "process didn't exit successfully: `...` (signal: 6, ...)" line.
 fn exit_reason(line: &str) -> Option<String> {
     let index = line.find("process didn't exit successfully: `")?;
     let (_, reason) = line[index..].rsplit_once("` (")?;
@@ -1145,9 +1063,6 @@ mod tests {
 
     #[test]
     fn old_layout_package_names() {
-        // Binaries in target/debug/deps have no package name. The rerun
-        // hint names alpha-core, so its other targets get that name. The
-        // others get the crate name of their lib or src/main.rs bin.
         let report = fixture("workspace-deps.txt");
         assert_labels(
             &report,
@@ -1158,15 +1073,11 @@ mod tests {
                 (Some("beta"), "bin beta", Status::Pass),
                 (Some("beta"), "test cli", Status::Pass),
                 (Some("gamma"), "lib", Status::Pass),
-                // A src/main.rs bin after a lib with another name starts a
-                // new package.
                 (Some("delta"), "bin delta", Status::Pass),
                 (Some("alpha-core"), "doc", Status::Pass),
                 (Some("gamma"), "doc", Status::Pass),
             ],
         );
-        // A guessed name can be wrong, for example a crate name with '_'
-        // for a package name with '-'. Only cargo's names go in "-p".
         let reruns: Vec<_> = report.targets.iter().map(|t| t.rerun_args()).collect();
         let reruns: Vec<_> = reruns.iter().map(|r| r.as_deref()).collect();
         assert_eq!(
@@ -1175,7 +1086,6 @@ mod tests {
                 Some("--lib"),
                 Some("--test api"),
                 Some("-p alpha-core --test cli"),
-                // The bin name can have '-' where the crate name has '_'.
                 None,
                 Some("--test cli"),
                 Some("--lib"),
@@ -1188,9 +1098,6 @@ mod tests {
 
     #[test]
     fn hint_with_another_package_keeps_the_guess() {
-        // A lib with `test = false` has no unit test binary, so its
-        // integration test joins the package before it. Its hint names its
-        // own package, which does not rename the lib of the other package.
         let input = r#"Running unittests src/lib.rs (target/debug/deps/alpha-1)
 { "type": "suite", "event": "started", "test_count": 0 }
 { "type": "suite", "event": "ok", "passed": 0, "failed": 0 }
@@ -1234,7 +1141,6 @@ error: test failed, to rerun pass `-p beta --test api`
         for (line, seconds) in cases {
             assert_eq!(build_time(line), seconds, "{line}");
         }
-        // A test that prints the line while it runs does not count.
         let input = r#"    Finished `test` profile [unoptimized] target(s) in 2.50s
 { "type": "suite", "event": "started", "test_count": 1 }
     Finished `test` profile [unoptimized] target(s) in 9.00s
@@ -1252,7 +1158,6 @@ error: test failed, to rerun pass `-p beta --test api`
             &[
                 (None, "#1", Status::Fail),
                 (None, "#2", Status::Pass),
-                // Doc test names show that this suite is the doc tests.
                 (None, "doc", Status::Pass),
             ],
         );
@@ -1312,7 +1217,6 @@ error: test failed, to rerun pass `-p beta --test api`
         for (selector, want) in cases {
             let kind = Kind::from_selector(selector);
             assert_eq!(kind, want, "{selector}");
-            // The label is the selector without "--", as before the enum.
             assert_eq!(kind.to_string(), selector.trim_start_matches("--"));
         }
     }
@@ -1331,7 +1235,6 @@ error: test failed, to rerun pass `-p beta --test api`
 
     #[test]
     fn custom_paths_and_crate_names() {
-        // ripgrep: package "ripgrep", bin "rg" at crates/core/main.rs.
         let header = Header::running(
             "unittests crates/core/main.rs (target/debug/build/ripgrep/1/out/rg-1)",
         );
@@ -1344,11 +1247,8 @@ error: test failed, to rerun pass `-p beta --test api`
         let header =
             Header::running("unittests crates/x/lib.rs (target/debug/build/demo/1/out/demo-1)");
         assert_eq!(header.kind, Kind::Lib);
-        // An integration test at a custom path is not a bin.
         let header = Header::running("it/main.rs (target/debug/build/demo/1/out/it-1)");
         assert_eq!(header.kind, Kind::Other("it/main.rs".to_string()));
-        // A bin named "foo-cli" has the crate name "foo_cli", and cargo
-        // does not accept "--bin foo_cli". The real name is not known.
         let header =
             Header::running("unittests src/main.rs (target/debug/build/demo/1/out/foo_cli-1)");
         assert_eq!(header.kind, Kind::Bin(Some("foo_cli".to_string())));
@@ -1356,7 +1256,6 @@ error: test failed, to rerun pass `-p beta --test api`
         let header = Header::running("tests/api.rs (target/debug/build/demo/1/out/my_api-1)");
         assert_eq!(header.kind, Kind::Test("my_api".to_string()));
         assert_eq!(header.selector, None);
-        // Without '_' the crate name is the target name.
         let header = Header::running("tests/api.rs (target/debug/build/demo/1/out/contract-1)");
         assert_eq!(header.selector.as_deref(), Some("--test contract"));
     }
@@ -1384,12 +1283,10 @@ error: test failed, to rerun pass `-p beta --test api`
                 "target/debug/build/alpha-core/df0a/out/alpha_core-df0a",
                 Some("alpha-core"),
             ),
-            // An earlier directory named "build" is not the layout.
             (
                 "/build/checkout/target/debug/build/demo/123/out/demo-123",
                 Some("demo"),
             ),
-            // The old layout has no package name.
             ("target/debug/deps/alpha_core-0123abcd", None),
             ("target\\debug\\deps\\alpha_core-0123abcd.exe", None),
         ];
@@ -1434,8 +1331,6 @@ error: test failed, to rerun pass `-p beta --test api`
 
     #[test]
     fn nocapture_output_that_looks_like_cargo() {
-        // A test prints a fake "Running" line, a fake suite event, and text
-        // with no final newline.
         let report = fixture("edge-nocapture.txt");
         let lib = &report.targets[0];
         assert_eq!(report.targets.len(), 4);
@@ -1511,7 +1406,6 @@ error: test failed, to rerun pass `--lib`
 
     #[test]
     fn later_result_wins_over_printed_events() {
-        // With --nocapture, a test prints a fake ok event and suite end.
         let input = format!(
             r#"{LIB}
 {{ "type": "suite", "event": "started", "test_count": 1 }}
@@ -1584,10 +1478,7 @@ error: doctest failed, to rerun pass `--doc`
         let header =
             Header::running("tests/smoke.rs (target/debug/build/demo/1/out/api_contract-1)");
         assert_eq!(header.kind.to_string(), "test api_contract");
-        // Cargo.toml can say "api_contract" or "api-contract", and cargo
-        // accepts only the real name.
         assert_eq!(header.selector, None);
-        // A file name with '-' keeps it, since the crate name has '_'.
         let header = Header::running("tests/my-api.rs (target/debug/build/demo/1/out/my_api-1)");
         assert_eq!(header.kind.to_string(), "test my-api");
     }
@@ -2055,8 +1946,6 @@ error: 1 target failed:
 "#
         );
         let report = parse(&input);
-        // The suites can come from two packages, so the package is unknown.
-        // The rerun command still uses cargo's hint.
         assert_labels(&report, &[(None, "doc", Status::Fail)]);
         assert_eq!(
             report.targets[0].rerun_args().as_deref(),

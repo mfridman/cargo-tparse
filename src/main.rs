@@ -1,7 +1,7 @@
 //! `cargo tparse` reads `cargo test` JSON output from stdin and prints a
 //! summary.
 //!
-//! - Cargo runs "cargo-tparse tparse [args]" for "cargo tparse [args]", so
+//! - Cargo runs `cargo-tparse tparse [args]` for `cargo tparse [args]`, so
 //!   the first argument "tparse" is removed.
 //! - Exit codes: 0 when all targets passed; 1 when a target failed, the
 //!   input has no test events, or stdout closed early (for example
