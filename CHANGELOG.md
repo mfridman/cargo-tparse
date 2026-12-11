@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-12-11
+
 - Read the experimental libtest-json format of RFC 3558 that libtest2 harnesses (`harness = false`) write, next to libtest's format. Before, such a target was dropped or showed as `ABORT`, and `cargo tparse` exited 1 for a run that passed
 - Show how many tests did not run when a test binary stops early, for example `80 of 83 tests did not run.` in the failure, and `80 did not run` on the totals line
 - Add a hint when a test harness rejects an argument, for example a libtest2 harness and `--report-time`
@@ -29,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Initial release
 
-[Unreleased]: https://github.com/mfridman/cargo-tparse/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mfridman/cargo-tparse/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/mfridman/cargo-tparse/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/mfridman/cargo-tparse/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/mfridman/cargo-tparse/releases/tag/v0.1.0
