@@ -125,36 +125,48 @@ fn is_pipe(_stdin: &io::Stdin) -> bool {
 fn read(mut input: impl BufRead, progress: bool, stdout: &mut impl Write) -> io::Result<Report> {
     let mut parser = Parser::new();
     let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        let mut status = None;
-        let finished = if input.read_until(b'\n', &mut buf)? == 0 {
-            None
+    while input.read_until(b'\n', &mut buf)? > 0 {
+        let line = String::from_utf8_lossy(&buf);
+        let line = line.trim_end_matches(['\n', '\r']);
+        // Get the status before the parser reads the line: while a test
+        // binary runs, a line like a status line is test output.
+        let status = if progress {
+            parser.cargo_status(line)
         } else {
-            let line = String::from_utf8_lossy(&buf);
-            let line = line.trim_end_matches(['\n', '\r']);
-            // Show that cargo is still building, before any test runs.
-            if progress {
-                status = parser.cargo_status(line);
-            }
-            Some(parser.line(line))
+            None
         };
-        let done = finished.is_none();
-        let index = finished.unwrap_or_else(|| parser.flush());
-        if progress && let Some(index) = index {
-            parser.name_packages();
-            let target = &parser.report().targets[index];
-            if !target.is_empty() {
-                writeln!(stdout, "{}", render::progress_line(target))?;
+        let finished = parser.line(line);
+        if progress {
+            print_progress(&mut parser, finished, stdout)?;
+            // Show that cargo is still building, before any test runs.
+            if let Some(status) = status {
+                writeln!(stdout, "{}", render::status_line(&status))?;
                 stdout.flush()?;
             }
         }
-        if let Some(status) = status {
-            writeln!(stdout, "{}", render::status_line(&status))?;
-            stdout.flush()?;
-        }
-        if done {
-            return Ok(parser.finish());
-        }
+        buf.clear();
     }
+    let finished = parser.flush();
+    if progress {
+        print_progress(&mut parser, finished, stdout)?;
+    }
+    Ok(parser.finish())
+}
+
+/// Print the progress line of a target that finished, if it ran tests.
+fn print_progress(
+    parser: &mut Parser,
+    finished: Option<usize>,
+    stdout: &mut impl Write,
+) -> io::Result<()> {
+    let Some(index) = finished else {
+        return Ok(());
+    };
+    parser.name_packages();
+    let target = &parser.report().targets[index];
+    if !target.is_empty() {
+        writeln!(stdout, "{}", render::progress_line(target))?;
+        stdout.flush()?;
+    }
+    Ok(())
 }
