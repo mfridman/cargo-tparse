@@ -525,14 +525,35 @@ fn hints(out: &mut String, report: &Report, format: Format, no_times: bool) {
 }
 
 fn rerun_command(target: &Target, test: &Test) -> String {
-    let name = shell_quote(&test.name);
-    // rustdoc matches no doc test with --exact. The full doc test name, for
-    // example "src/lib.rs - add (line 1)", is specific enough without it.
-    let exact = if target.is_doc() { "" } else { " --exact" };
+    // rustdoc matches no doc test with --exact.
+    let (name, exact) = if target.is_doc() {
+        (shell_quote(doc_filter(target, &test.name)), "")
+    } else {
+        (shell_quote(&test.name), " --exact")
+    };
     match target.rerun_args() {
         Some(args) => format!("cargo test {args} -- {name}{exact}"),
         None => format!("cargo test -- {name}{exact}"),
     }
+}
+
+/// A filter that selects a doc test, for example "add" for
+/// "src/lib.rs - add (line 1)". Rustdoc splits its test arguments on
+/// whitespace and runs the tests that contain any of the words, so the full
+/// name selects every doc test in the file. The filter is the word that
+/// matches the fewest doc tests of the target. On a tie, the item comes
+/// first, then the line, then the path.
+fn doc_filter<'a>(target: &Target, name: &'a str) -> &'a str {
+    let (path, rest) = name.split_once(" - ").unwrap_or(("", name));
+    let words = rest.split_whitespace().chain(path.split_whitespace());
+    let matches = |word: &str| {
+        target
+            .tests
+            .iter()
+            .filter(|t| t.name.contains(word))
+            .count()
+    };
+    words.min_by_key(|&word| matches(word)).unwrap_or(name)
 }
 
 fn shell_quote(text: &str) -> String {

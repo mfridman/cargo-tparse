@@ -141,8 +141,37 @@ fn rerun_commands_match_cargo_hints() {
     let text = stdout(&run(&fixture("edge.txt"), &[]));
     assert!(text.contains("rerun: cargo test --bin mt -- t::bin_fails --exact"));
     assert!(text.contains("rerun: cargo test --lib -- 'tests::ünïcödé_名前' --exact"));
-    // No --exact for doc tests: rustdoc then matches nothing.
-    assert!(text.contains("rerun: cargo test --doc -- 'src/lib.rs - two (line 1)'\n"));
+    // No --exact for doc tests: rustdoc then matches nothing. Rustdoc splits
+    // the filter on whitespace, so one word of the name selects the test.
+    assert!(text.contains("rerun: cargo test --doc -- two\n"), "{text}");
+}
+
+#[test]
+fn doc_rerun_filter_is_the_rarest_word() {
+    let input = concat!(
+        "   Doc-tests demo\n",
+        r#"{ "type": "suite", "event": "started", "test_count": 4 }"#,
+        "\n",
+        r#"{ "type": "test", "event": "failed", "name": "src/lib.rs - add (line 10)" }"#,
+        "\n",
+        r#"{ "type": "test", "event": "ok", "name": "src/lib.rs - add_all (line 20)" }"#,
+        "\n",
+        r#"{ "type": "test", "event": "failed", "name": "src/lib.rs - (line 5)" }"#,
+        "\n",
+        r#"{ "type": "test", "event": "ok", "name": "src/lib.rs - Thing::new (line 50)" }"#,
+        "\n",
+        r#"{ "type": "suite", "event": "failed", "passed": 2, "failed": 2 }"#,
+        "\n",
+    );
+    let text = stdout(&run(input, &[]));
+    // "add" also matches "add_all", so the line is the filter.
+    assert!(
+        text.contains("rerun: cargo test --doc -- '10)'\n"),
+        "{text}"
+    );
+    // No word is unique here: "5)" also matches "(line 50)", and the other
+    // words match all four. "5)" selects the fewest tests.
+    assert!(text.contains("rerun: cargo test --doc -- '5)'\n"), "{text}");
 }
 
 #[test]

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Raise the minimum supported Rust version (`rust-version`) from 1.85 to 1.88
 - Name a lib or bin at a custom path, for example ripgrep's `crates/core/main.rs` now shows as `bin rg`, not as the path
+- Fix the rerun command of a doc test. Rustdoc splits the filter on whitespace and runs every test that matches any word, so the full name, for example `src/lib.rs - add (line 1)`, reran every doc test in the file. The filter is now the one word of the name that matches the fewest doc tests, for example `add`
 - Do not print `--bin` or `--test` with a crate name that has `_` in a rerun command. The target name can have `-` there, and cargo does not accept the crate name
 
 ## [v0.2.0] - 2026-11-27
