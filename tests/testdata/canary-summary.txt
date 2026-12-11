@@ -7,7 +7,7 @@ Rerun: `cargo test --lib -- tests::returns_err --exact`
 **ABORT** `aborts` (canary test crash)
 Rerun: `cargo test --test crash -- aborts --exact`
 **FAIL** `src/lib.rs - add (line 8)` (canary doc)
-Rerun: `cargo test --doc -- 'src/lib.rs - add (line 8)'`
+Rerun: `cargo test --doc -- '8)'`
 | Status | Package | Target | Pass | Fail | Skip |
 | --- | --- | --- | ---: | ---: | ---: |
 | FAIL | canary | doc | 1 | 1 | 0 |
