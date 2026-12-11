@@ -16,11 +16,11 @@
 //! it. For example a package with only src/bin/*.rs, or with
 //! `[lib] test = false`.
 
-use crate::parse::{Status, Target};
+use crate::parse::{Kind, Status, Target};
 
 /// Target kinds, in the order that cargo runs them in a package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Kind {
+enum Order {
     Lib,
     Bin,
     Test,
@@ -28,15 +28,15 @@ enum Kind {
     Example,
 }
 
-impl Kind {
+impl Order {
     fn of(target: &Target) -> Option<Self> {
-        match target.label.split(' ').next()? {
-            "lib" => Some(Self::Lib),
-            "bin" => Some(Self::Bin),
-            "test" => Some(Self::Test),
-            "bench" => Some(Self::Bench),
-            "example" => Some(Self::Example),
-            _ => None,
+        match target.kind {
+            Kind::Lib => Some(Self::Lib),
+            Kind::Bin(_) => Some(Self::Bin),
+            Kind::Test(_) => Some(Self::Test),
+            Kind::Bench(_) => Some(Self::Bench),
+            Kind::Example(_) => Some(Self::Example),
+            Kind::Doc | Kind::Anonymous(_) | Kind::Other(_) => None,
         }
     }
 }
@@ -45,7 +45,7 @@ impl Kind {
 #[derive(Debug, Default)]
 struct Run {
     targets: Vec<usize>,
-    last: Option<Kind>,
+    last: Option<Order>,
     lib: Option<String>,
     main_bin: bool,
     /// Crate name of the lib or of the bin from src/main.rs.
@@ -55,13 +55,13 @@ struct Run {
 impl Run {
     /// The target is the first target of the next package.
     fn ends_before(&self, target: &Target) -> bool {
-        match Kind::of(target) {
-            Some(Kind::Lib) => true,
+        match Order::of(target) {
+            Some(Order::Lib) => true,
             Some(kind) if self.last.is_some_and(|last| kind < last) => true,
             // A package has one src/main.rs bin. Its crate name is the
             // package name, so it is the same as the crate name of the lib
             // unless Cargo.toml gives the lib another name.
-            Some(Kind::Bin) if target.main_bin => {
+            Some(Order::Bin) if target.main_bin => {
                 let other_lib = match (&self.lib, &target.krate) {
                     (Some(lib), Some(krate)) => !same_name(lib, krate),
                     _ => false,
@@ -74,14 +74,14 @@ impl Run {
 
     fn push(&mut self, index: usize, target: &Target) {
         self.targets.push(index);
-        let kind = Kind::of(target);
+        let kind = Order::of(target);
         if kind.is_some() {
             self.last = kind;
         }
-        if kind == Some(Kind::Lib) {
+        if kind == Some(Order::Lib) {
             self.lib.clone_from(&target.krate);
             self.guess.clone_from(&target.krate);
-        } else if kind == Some(Kind::Bin) && target.main_bin {
+        } else if kind == Some(Order::Bin) && target.main_bin {
             self.main_bin = true;
             if self.guess.is_none() {
                 self.guess.clone_from(&target.krate);
@@ -149,7 +149,7 @@ pub fn name_unknown(targets: &mut [Target]) {
         }
         let lib = targets
             .iter()
-            .find(|t| Kind::of(t) == Some(Kind::Lib) && t.krate == doc.krate);
+            .find(|t| t.kind == Kind::Lib && t.krate == doc.krate);
         if let Some(package) = lib.and_then(|t| t.package.clone()) {
             targets[index].package = Some(package);
         }

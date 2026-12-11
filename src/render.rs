@@ -323,7 +323,7 @@ fn slowest_first(a: Option<f64>, b: Option<f64>) -> Ordering {
 
 fn target_table(report: &Report, sort: Sort) -> Table {
     let mut targets: Vec<&Target> = report.targets.iter().filter(|t| !t.is_empty()).collect();
-    targets.sort_by(|a, b| (package(a), &a.label).cmp(&(package(b), &b.label)));
+    targets.sort_by_cached_key(|&t| (package(t), t.kind.to_string()));
     if sort == Sort::Elapsed {
         // A stable sort: rows with the same time stay sorted by name.
         targets.sort_by(|a, b| slowest_first(a.elapsed(), b.elapsed()));
@@ -348,7 +348,7 @@ fn target_table(report: &Report, sort: Sort) -> Table {
             status_cell(target.status()),
             Cell::plain(seconds(target.elapsed())),
             Cell::plain(package(target)),
-            Cell::plain(&target.label),
+            Cell::plain(target.kind.to_string()),
             Cell::plain(target.count(Status::Pass).to_string()),
             Cell::plain(failed.to_string()),
             Cell::plain(target.count(Status::Skip).to_string()),
@@ -400,7 +400,7 @@ fn slow_table(report: &Report, sort: Sort, count: usize) -> (Table, usize) {
             table.rows.push(vec![
                 Cell::plain(seconds(Some(elapsed))),
                 Cell::plain(package.name.unwrap_or("-")),
-                Cell::plain(&target.label),
+                Cell::plain(target.kind.to_string()),
                 Cell::plain(&test.name),
             ]);
         }
@@ -547,8 +547,8 @@ fn shell_quote(text: &str) -> String {
 /// The package and target, for example "alpha-core lib".
 fn place(target: &Target) -> String {
     match &target.package {
-        Some(package) => format!("{package} {}", target.label),
-        None => target.label.clone(),
+        Some(package) => format!("{package} {}", target.kind),
+        None => target.kind.to_string(),
     }
 }
 

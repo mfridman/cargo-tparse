@@ -13,6 +13,7 @@
 //! When test output and real events disagree, the last event wins.
 
 use std::collections::HashMap;
+use std::fmt;
 
 use serde::Deserialize;
 
@@ -28,6 +29,63 @@ pub enum Status {
     Fail,
     /// The test binary stopped before it reported a result.
     Abort,
+}
+
+/// What a target is. Its text, for example "test api", is the label that
+/// the tables show.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Kind {
+    Lib,
+    /// A bin. The bin from src/main.rs has no name here when its name is
+    /// the package name.
+    Bin(Option<String>),
+    Test(String),
+    Bench(String),
+    Example(String),
+    Doc,
+    /// A target with no header line, numbered from 1.
+    Anonymous(usize),
+    /// A source path or cargo selector with no other kind. It shows as it is.
+    Other(String),
+}
+
+impl Kind {
+    /// The kind from a cargo selector, for example "--test api". The kind
+    /// shows the selector without its leading "--".
+    fn from_selector(selector: &str) -> Self {
+        let text = selector.trim_start_matches("--");
+        let named = |make: fn(String) -> Self| {
+            let (_, name) = text.split_once(' ')?;
+            Some(make(name.to_string()))
+        };
+        let kind = match text.split(' ').next() {
+            Some("lib") if text == "lib" => Some(Self::Lib),
+            Some("doc") if text == "doc" => Some(Self::Doc),
+            Some("bin") if text == "bin" => Some(Self::Bin(None)),
+            Some("bin") => named(|name| Self::Bin(Some(name))),
+            Some("test") => named(Self::Test),
+            Some("bench") => named(Self::Bench),
+            Some("example") => named(Self::Example),
+            _ => None,
+        };
+        kind.unwrap_or_else(|| Self::Other(text.to_string()))
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Lib => f.write_str("lib"),
+            Self::Bin(None) => f.write_str("bin"),
+            Self::Bin(Some(name)) => write!(f, "bin {name}"),
+            Self::Test(name) => write!(f, "test {name}"),
+            Self::Bench(name) => write!(f, "bench {name}"),
+            Self::Example(name) => write!(f, "example {name}"),
+            Self::Doc => f.write_str("doc"),
+            Self::Anonymous(number) => write!(f, "#{number}"),
+            Self::Other(text) => f.write_str(text),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -59,8 +117,9 @@ pub struct Target {
     pub krate: Option<String>,
     /// The target is the bin from src/main.rs.
     pub main_bin: bool,
-    /// Short name of the target, for example "lib" or "test api".
-    pub label: String,
+    /// What the target is. It shows as a short name, for example "lib" or
+    /// "test api".
+    pub kind: Kind,
     /// Cargo arguments that select this target, for example "--test api".
     pub selector: Option<String>,
     /// Arguments that cargo printed to rerun this target after a failure.
@@ -92,7 +151,7 @@ pub struct Target {
 struct Names {
     package: Option<String>,
     package_known: bool,
-    label: String,
+    kind: Kind,
     selector: Option<String>,
 }
 
@@ -129,7 +188,7 @@ impl Target {
     }
 
     pub fn is_doc(&self) -> bool {
-        self.label == "doc"
+        self.kind == Kind::Doc
     }
 
     /// The target came from a cargo "Running" or "Doc-tests" line.
@@ -139,7 +198,7 @@ impl Target {
 
     /// The target has no header line, so it has no names.
     pub fn is_anonymous(&self) -> bool {
-        self.label.starts_with('#')
+        matches!(self.kind, Kind::Anonymous(_))
     }
 
     /// Cargo arguments that run only this target.
@@ -155,13 +214,13 @@ impl Target {
     }
 
     fn new(header: Header, test_count: u64, output: Vec<String>) -> Self {
-        let has_header = !header.label.starts_with('#');
+        let has_header = !matches!(header.kind, Kind::Anonymous(_));
         Self {
             package: header.package,
             package_known: header.package_known,
             krate: header.krate,
             main_bin: header.main_bin,
-            label: header.label,
+            kind: header.kind,
             selector: header.selector,
             rerun: None,
             exit_reason: None,
@@ -183,7 +242,7 @@ impl Target {
         self.before_hint = Some(Names {
             package: self.package.clone(),
             package_known: self.package_known,
-            label: self.label.clone(),
+            kind: self.kind.clone(),
             selector: self.selector.clone(),
         });
         let (package, selector) = split_package(args);
@@ -197,7 +256,7 @@ impl Target {
         // Cargo knows the target. The binary name has '_' for '-', and a
         // custom path can make the source path look like another kind.
         if !selector.is_empty() {
-            self.label = selector.trim_start_matches("--").to_string();
+            self.kind = Kind::from_selector(&selector);
             self.selector = Some(selector);
         }
     }
@@ -335,8 +394,8 @@ impl Parser {
         let idle = self.open.is_none();
         if idle && let Some(rest) = trimmed.strip_prefix("Running ") {
             let header = Header::running(rest);
-            if let (Some(krate), Some(package), "lib") =
-                (&header.krate, &header.package, header.label.as_str())
+            if header.kind == Kind::Lib
+                && let (Some(krate), Some(package)) = (&header.krate, &header.package)
             {
                 self.packages.insert(krate.clone(), package.clone());
             }
@@ -428,7 +487,7 @@ impl Parser {
     }
 
     fn push_target(&mut self, header: Header, test_count: u64) -> usize {
-        self.doc_continues = header.label == "doc";
+        self.doc_continues = header.kind == Kind::Doc;
         let output = std::mem::take(&mut self.pending_output);
         self.report
             .targets
@@ -510,7 +569,7 @@ impl Parser {
                 // names show the doc target, and more suites can follow.
                 let doc_names = !target.tests.is_empty() && target.tests.iter().all(is_doc_test);
                 if !target.has_header && doc_names {
-                    target.label = "doc".to_string();
+                    target.kind = Kind::Doc;
                     target.selector.get_or_insert_with(|| "--doc".to_string());
                 }
                 self.doc_continues = target.is_doc();
@@ -618,7 +677,7 @@ impl Parser {
         if let Some(names) = target.before_hint.take() {
             target.package = names.package;
             target.package_known = names.package_known;
-            target.label = names.label;
+            target.kind = names.kind;
             target.selector = names.selector;
         }
         self.doc_continues = target.is_doc();
@@ -733,7 +792,7 @@ struct Header {
     /// Crate name of the test binary, for example "alpha_core".
     krate: Option<String>,
     main_bin: bool,
-    label: String,
+    kind: Kind,
     selector: Option<String>,
 }
 
@@ -748,13 +807,13 @@ impl Header {
         };
         let (package, krate) = binary.map(binary_names).unwrap_or_default();
         let source = source.replace('\\', "/");
-        let (label, selector) = target_from_source(&source, package.as_deref(), krate.as_deref());
+        let (kind, selector) = target_from_source(&source, package.as_deref(), krate.as_deref());
         Self {
             package_known: package.is_some(),
             package,
             krate,
             main_bin: is_file(&source, "src/main.rs"),
-            label,
+            kind,
             selector,
         }
     }
@@ -767,7 +826,7 @@ impl Header {
             package_known: package.is_some(),
             krate: Some(krate.to_string()),
             main_bin: false,
-            label: "doc".to_string(),
+            kind: Kind::Doc,
             selector: Some("--doc".to_string()),
         }
     }
@@ -778,7 +837,7 @@ impl Header {
             package_known: false,
             krate: None,
             main_bin: false,
-            label: format!("#{number}"),
+            kind: Kind::Anonymous(number),
             selector: None,
         }
     }
@@ -807,35 +866,36 @@ fn is_file(source: &str, path: &str) -> bool {
         .is_some_and(|dir| dir.is_empty() || dir.ends_with('/'))
 }
 
-/// The label and cargo selector of a target, from its source path with '/'
+/// The kind and cargo selector of a target, from its source path with '/'
 /// separators.
 fn target_from_source(
     source: &str,
     package: Option<&str>,
     krate: Option<&str>,
-) -> (String, Option<String>) {
+) -> (Kind, Option<String>) {
     let normalize = |name: &str| name.replace('-', "_");
     if is_file(source, "src/lib.rs") {
-        return ("lib".to_string(), Some("--lib".to_string()));
+        return (Kind::Lib, Some("--lib".to_string()));
     }
     if is_file(source, "src/main.rs") {
         // The bin name is the package name unless Cargo.toml sets another.
         return match (package, krate) {
-            (Some(package), Some(krate)) if normalize(package) != normalize(krate) => {
-                (format!("bin {krate}"), Some(format!("--bin {krate}")))
-            }
-            (Some(package), _) => ("bin".to_string(), Some(format!("--bin {package}"))),
-            (None, Some(krate)) => (format!("bin {krate}"), None),
-            (None, None) => ("bin".to_string(), None),
+            (Some(package), Some(krate)) if normalize(package) != normalize(krate) => (
+                Kind::Bin(Some(krate.to_string())),
+                Some(format!("--bin {krate}")),
+            ),
+            (Some(package), _) => (Kind::Bin(None), Some(format!("--bin {package}"))),
+            (None, Some(krate)) => (Kind::Bin(Some(krate.to_string())), None),
+            (None, None) => (Kind::Bin(None), None),
         };
     }
     let kinds = [
-        ("src/bin/", "bin", "--bin"),
-        ("tests/", "test", "--test"),
-        ("benches/", "bench", "--bench"),
-        ("examples/", "example", "--example"),
+        ("src/bin/", "--bin"),
+        ("tests/", "--test"),
+        ("benches/", "--bench"),
+        ("examples/", "--example"),
     ];
-    for (dir, kind, flag) in kinds {
+    for (dir, flag) in kinds {
         let rest = source
             .strip_prefix(dir)
             .or_else(|| source.split_once(&format!("/{dir}")).map(|(_, rest)| rest));
@@ -852,9 +912,10 @@ fn target_from_source(
             Some(krate) if normalize(krate) != normalize(from_source) => krate,
             _ => from_source,
         };
-        return (format!("{kind} {name}"), Some(format!("{flag} {name}")));
+        let selector = format!("{flag} {name}");
+        return (Kind::from_selector(&selector), Some(selector));
     }
-    (source.to_string(), None)
+    (Kind::Other(source.to_string()), None)
 }
 
 /// Find cargo's rerun hint, for example "error: test failed, to rerun pass
@@ -928,23 +989,29 @@ mod tests {
         parse(&std::fs::read_to_string(path).unwrap())
     }
 
-    fn labels(report: &Report) -> Vec<(Option<&str>, &str, Status)> {
+    fn labels(report: &Report) -> Vec<(Option<&str>, String, Status)> {
         let targets = report.targets.iter();
         targets
-            .map(|t| (t.package.as_deref(), t.label.as_str(), t.status()))
+            .map(|t| (t.package.as_deref(), t.kind.to_string(), t.status()))
             .collect()
+    }
+
+    fn assert_labels(report: &Report, want: &[(Option<&str>, &str, Status)]) {
+        let got = labels(report);
+        let got: Vec<_> = got.iter().map(|(p, l, s)| (*p, l.as_str(), *s)).collect();
+        assert_eq!(got, want);
     }
 
     #[test]
     fn single_crate() {
         let report = fixture("single.txt");
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("demo"), "lib", Status::Fail),
                 (Some("demo"), "test api", Status::Pass),
                 (Some("demo"), "doc", Status::Pass),
-            ]
+            ],
         );
         let lib = &report.targets[0];
         assert_eq!(lib.count(Status::Pass), 1);
@@ -961,13 +1028,13 @@ mod tests {
     #[test]
     fn workspace() {
         let report = fixture("workspace.txt");
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("alpha-core"), "lib", Status::Fail),
                 (Some("beta"), "bin", Status::Pass),
                 (Some("alpha-core"), "doc", Status::Pass),
-            ]
+            ],
         );
         let rerun = report.targets[0].rerun_args();
         assert_eq!(rerun.as_deref(), Some("-p alpha-core --lib"));
@@ -983,9 +1050,9 @@ mod tests {
         // hint names alpha-core, so its other targets get that name. The
         // others get the crate name of their lib or src/main.rs bin.
         let report = fixture("workspace-deps.txt");
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("alpha-core"), "lib", Status::Pass),
                 (Some("alpha-core"), "test api", Status::Pass),
                 (Some("alpha-core"), "test cli", Status::Fail),
@@ -997,7 +1064,7 @@ mod tests {
                 (Some("delta"), "bin delta", Status::Pass),
                 (Some("alpha-core"), "doc", Status::Pass),
                 (Some("gamma"), "doc", Status::Pass),
-            ]
+            ],
         );
         // A guessed name can be wrong, for example a crate name with '_'
         // for a package name with '-'. Only cargo's names go in "-p".
@@ -1035,12 +1102,12 @@ Running tests/api.rs (target/debug/deps/api-2)
 error: test failed, to rerun pass `-p beta --test api`
 "#;
         let report = parse(input);
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("alpha"), "lib", Status::Pass),
                 (Some("beta"), "test api", Status::Fail),
-            ]
+            ],
         );
     }
 
@@ -1081,14 +1148,14 @@ error: test failed, to rerun pass `-p beta --test api`
     #[test]
     fn stdout_only() {
         let report = fixture("stdout-only.txt");
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (None, "#1", Status::Fail),
                 (None, "#2", Status::Pass),
                 // Doc test names show that this suite is the doc tests.
                 (None, "doc", Status::Pass),
-            ]
+            ],
         );
         assert_eq!(report.targets[0].rerun_args(), None);
     }
@@ -1104,7 +1171,7 @@ error: test failed, to rerun pass `-p beta --test api`
     fn abort() {
         let report = fixture("abort.txt");
         let crash = &report.targets[1];
-        assert_eq!(crash.label, "test crash");
+        assert_eq!(crash.kind.to_string(), "test crash");
         assert_eq!(crash.status(), Status::Abort);
         assert_eq!(crash.count(Status::Abort), 1);
         assert_eq!(crash.count(Status::Pass), 1);
@@ -1127,6 +1194,31 @@ error: test failed, to rerun pass `-p beta --test api`
     }
 
     #[test]
+    fn kinds_from_selectors() {
+        let cases = [
+            ("--lib", Kind::Lib),
+            ("--doc", Kind::Doc),
+            ("--bin", Kind::Bin(None)),
+            ("--bin rg", Kind::Bin(Some("rg".to_string()))),
+            ("--test api", Kind::Test("api".to_string())),
+            ("--bench speed", Kind::Bench("speed".to_string())),
+            ("--example demo", Kind::Example("demo".to_string())),
+            (
+                "--lib --features x",
+                Kind::Other("lib --features x".to_string()),
+            ),
+            ("--test", Kind::Other("test".to_string())),
+            ("--bins", Kind::Other("bins".to_string())),
+        ];
+        for (selector, want) in cases {
+            let kind = Kind::from_selector(selector);
+            assert_eq!(kind, want, "{selector}");
+            // The label is the selector without "--", as before the enum.
+            assert_eq!(kind.to_string(), selector.trim_start_matches("--"));
+        }
+    }
+
+    #[test]
     fn package_files() {
         assert!(is_file("src/lib.rs", "src/lib.rs"));
         assert!(is_file("crates/alpha/src/lib.rs", "src/lib.rs"));
@@ -1135,7 +1227,7 @@ error: test failed, to rerun pass `-p beta --test api`
         let header =
             Header::running(r"unittests crates\alpha\src\main.rs (target\debug\deps\alpha-1)");
         assert!(header.main_bin);
-        assert_eq!(header.label, "bin alpha");
+        assert_eq!(header.kind.to_string(), "bin alpha");
     }
 
     #[test]
@@ -1148,8 +1240,8 @@ error: test failed, to rerun pass `-p beta --test api`
             ("lib/custom.rs", "lib/custom.rs", None),
         ];
         for (source, label, selector) in cases {
-            let (got_label, got_selector) = target_from_source(source, Some("pkg"), None);
-            assert_eq!(got_label, label);
+            let (got_kind, got_selector) = target_from_source(source, Some("pkg"), None);
+            assert_eq!(got_kind.to_string(), label);
             assert_eq!(got_selector.as_deref(), selector);
         }
     }
@@ -1180,14 +1272,14 @@ error: test failed, to rerun pass `-p beta --test api`
     #[test]
     fn custom_names_and_failure_shapes() {
         let report = fixture("edge.txt");
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("my-tool"), "lib", Status::Fail),
                 (Some("my-tool"), "bin mt", Status::Fail),
                 (Some("my-tool"), "test it", Status::Fail),
                 (Some("my-tool"), "doc", Status::Fail),
-            ]
+            ],
         );
         let reruns: Vec<_> = report.targets.iter().map(|t| t.rerun_args()).collect();
         let reruns: Vec<_> = reruns.iter().map(|r| r.as_deref()).collect();
@@ -1216,7 +1308,7 @@ error: test failed, to rerun pass `-p beta --test api`
         let report = fixture("edge-nocapture.txt");
         let lib = &report.targets[0];
         assert_eq!(report.targets.len(), 4);
-        assert_eq!(lib.label, "lib");
+        assert_eq!(lib.kind.to_string(), "lib");
         assert_eq!(lib.status(), Status::Fail);
         assert_eq!(lib.count(Status::Pass), 2);
         assert_eq!(lib.count(Status::Fail), 4);
@@ -1237,12 +1329,12 @@ error: test failed, to rerun pass `--test a`
 { "type": "suite", "event": "ok", "passed": 1, "failed": 0, "ignored": 0 }
 "#;
         let report = parse(input);
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (None, "test a", Status::Abort),
                 (None, "test b", Status::Pass),
-            ]
+            ],
         );
     }
 
@@ -1265,7 +1357,7 @@ error: 1 target failed:
         let report = parse(&input);
         assert!(report.failed());
         let crash = &report.targets[1];
-        assert_eq!(crash.label, "test crash");
+        assert_eq!(crash.kind.to_string(), "test crash");
         assert_eq!(crash.status(), Status::Abort);
         assert!(!crash.is_empty());
         assert!(crash.exit_reason.as_deref().unwrap().contains("SIGSEGV"));
@@ -1351,7 +1443,7 @@ log {{ "type": "unfinished" {{ "type": "test", "event": "ok", "name": "works" }}
 error: doctest failed, to rerun pass `--doc`
 "#;
         let report = parse(input);
-        assert_eq!(labels(&report), [(Some("demo"), "doc", Status::Fail)]);
+        assert_labels(&report, &[(Some("demo"), "doc", Status::Fail)]);
         assert_eq!(report.targets[0].tests.len(), 2);
         assert_eq!(report.targets[0].elapsed(), Some(0.75));
     }
@@ -1360,11 +1452,11 @@ error: doctest failed, to rerun pass `--doc`
     fn target_name_from_cargo_toml() {
         let header =
             Header::running("tests/smoke.rs (target/debug/build/demo/1/out/api_contract-1)");
-        assert_eq!(header.label, "test api_contract");
+        assert_eq!(header.kind.to_string(), "test api_contract");
         assert_eq!(header.selector.as_deref(), Some("--test api_contract"));
         // A file name with '-' keeps it, since the crate name has '_'.
         let header = Header::running("tests/my-api.rs (target/debug/build/demo/1/out/my_api-1)");
-        assert_eq!(header.label, "test my-api");
+        assert_eq!(header.kind.to_string(), "test my-api");
     }
 
     #[test]
@@ -1416,7 +1508,7 @@ error: doctest failed, to rerun pass `-p alpha --doc`
             { \"type\": \"suite\", \"event\": \"started\", \"test_count\": 0 }\n\
             { \"type\": \"suite\", \"event\": \"ok\", \"passed\": 0, \"failed\": 0 }\n";
         let report = parse(input);
-        assert_eq!(labels(&report), [(Some("demo"), "test api", Status::Pass)]);
+        assert_labels(&report, &[(Some("demo"), "test api", Status::Pass)]);
     }
 
     #[test]
@@ -1427,7 +1519,7 @@ error: doctest failed, to rerun pass `-p alpha --doc`
 error: doctest failed, to rerun pass `-p alpha --doc`
 "#;
         let report = parse(input);
-        assert_eq!(labels(&report), [(Some("alpha"), "doc", Status::Fail)]);
+        assert_labels(&report, &[(Some("alpha"), "doc", Status::Fail)]);
         assert!(report.targets[0].is_doc());
     }
 
@@ -1517,7 +1609,7 @@ error: test failed, to rerun pass `--lib`
 error: doctest failed, to rerun pass `--doc`
 "#;
         let report = parse(input);
-        assert_eq!(labels(&report), [(None, "doc", Status::Fail)]);
+        assert_labels(&report, &[(None, "doc", Status::Fail)]);
         assert_eq!(report.targets[0].tests.len(), 2);
     }
 
@@ -1530,13 +1622,13 @@ error: doctest failed, to rerun pass `--doc`
 error: test failed, to rerun pass `--test api-contract`
 "#;
         let report = parse(input);
-        assert_eq!(report.targets[0].label, "test api-contract");
+        assert_eq!(report.targets[0].kind.to_string(), "test api-contract");
     }
 
     #[test]
     fn header_at_end_of_input_is_abort() {
         let report = parse(&format!("{LIB}\n"));
-        assert_eq!(labels(&report), [(Some("demo"), "lib", Status::Abort)]);
+        assert_labels(&report, &[(Some("demo"), "lib", Status::Abort)]);
     }
 
     #[test]
@@ -1603,12 +1695,12 @@ error: 2 targets failed:
 "#
         );
         let report = parse(&input);
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (Some("alpha"), "doc", Status::Fail),
                 (Some("beta"), "doc", Status::Fail),
-            ]
+            ],
         );
     }
 
@@ -1664,7 +1756,7 @@ error: 1 target failed:
 "#
         );
         let report = parse(&input);
-        assert_eq!(labels(&report), [(Some("demo"), "doc", Status::Fail)]);
+        assert_labels(&report, &[(Some("demo"), "doc", Status::Fail)]);
         assert_eq!(report.targets[0].tests.len(), 2);
     }
 
@@ -1756,12 +1848,12 @@ error: 1 target failed:
 "#
         );
         let report = parse(&input);
-        assert_eq!(
-            labels(&report),
-            [
+        assert_labels(
+            &report,
+            &[
                 (None, "doc", Status::Pass),
                 (Some("beta"), "doc", Status::Fail),
-            ]
+            ],
         );
         assert_eq!(finished(&input), [0, 1]);
     }
@@ -1793,7 +1885,7 @@ Running tests/api.rs (target/debug/deps/api-0123456789abcdef)
 "#
         );
         let report = parse(&input);
-        assert_eq!(labels(&report), [(None, "#1", Status::Pass)]);
+        assert_labels(&report, &[(None, "#1", Status::Pass)]);
         let output = report.targets[0].output.join("\n");
         assert!(output.contains("Running tests/api.rs"), "{output}");
     }
@@ -1832,7 +1924,7 @@ error: 1 target failed:
         let report = parse(&input);
         // The suites can come from two packages, so the package is unknown.
         // The rerun command still uses cargo's hint.
-        assert_eq!(labels(&report), [(None, "doc", Status::Fail)]);
+        assert_labels(&report, &[(None, "doc", Status::Fail)]);
         assert_eq!(
             report.targets[0].rerun_args().as_deref(),
             Some("-p beta --doc")
@@ -1867,6 +1959,6 @@ database unavailable
 error: test failed, to rerun pass `--lib`
 "#;
         let report = parse(input);
-        assert_eq!(labels(&report), [(Some("demo"), "lib", Status::Fail)]);
+        assert_labels(&report, &[(Some("demo"), "lib", Status::Fail)]);
     }
 }
