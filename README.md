@@ -1,5 +1,8 @@
 # cargo-tparse
 
+[![CI](https://github.com/mfridman/cargo-tparse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfridman/cargo-tparse/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/cargo-tparse.svg)](https://crates.io/crates/cargo-tparse)
+
 A command line tool for summarizing `cargo test` output. The Rust version of [tparse](https://github.com/mfridman/tparse).
 
 > [!TIP]
