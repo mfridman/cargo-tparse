@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 - Raise the minimum supported Rust version (`rust-version`) from 1.85 to 1.88
+- Name a lib or bin at a custom path, for example ripgrep's `crates/core/main.rs` now shows as `bin rg`, not as the path
+- Do not print `--bin` or `--test` with a crate name that has `_` in a rerun command. The target name can have `-` there, and cargo does not accept the crate name
 
 ## [v0.2.0] - 2026-11-27
 

@@ -800,6 +800,8 @@ impl Header {
     /// Parse the text after "Running", for example
     /// "unittests src/lib.rs (target/debug/deps/foo-0123abcd)".
     fn running(rest: &str) -> Self {
+        // Cargo says "unittests" for lib and bin targets.
+        let unittests = rest.starts_with("unittests ");
         let rest = rest.strip_prefix("unittests ").unwrap_or(rest);
         let (source, binary) = match rest.rsplit_once(" (") {
             Some((source, binary)) => (source, Some(binary.trim_end_matches(')'))),
@@ -807,7 +809,8 @@ impl Header {
         };
         let (package, krate) = binary.map(binary_names).unwrap_or_default();
         let source = source.replace('\\', "/");
-        let (kind, selector) = target_from_source(&source, package.as_deref(), krate.as_deref());
+        let (kind, selector) =
+            target_from_source(&source, package.as_deref(), krate.as_deref(), unittests);
         Self {
             package_known: package.is_some(),
             package,
@@ -867,27 +870,36 @@ fn is_file(source: &str, path: &str) -> bool {
 }
 
 /// The kind and cargo selector of a target, from its source path with '/'
-/// separators.
+/// separators. `unittests` is true for a lib or bin target.
 fn target_from_source(
     source: &str,
     package: Option<&str>,
     krate: Option<&str>,
+    unittests: bool,
 ) -> (Kind, Option<String>) {
     let normalize = |name: &str| name.replace('-', "_");
+    // A crate name has '_' where the target name can have '-', and cargo
+    // does not accept the crate name for such a target. So a name from the
+    // crate name gives a selector only when it has no '_'.
+    let from_crate = |flag: &str, krate: &str| {
+        let selector = format!("{flag} {krate}");
+        let known = !krate.contains('_');
+        (Kind::from_selector(&selector), known.then_some(selector))
+    };
+    let bin = |package: Option<&str>| match (package, krate) {
+        // The bin name is the package name unless Cargo.toml sets another.
+        (Some(package), Some(krate)) if normalize(package) != normalize(krate) => {
+            from_crate("--bin", krate)
+        }
+        (Some(package), _) => (Kind::Bin(None), Some(format!("--bin {package}"))),
+        (None, Some(krate)) => (Kind::Bin(Some(krate.to_string())), None),
+        (None, None) => (Kind::Bin(None), None),
+    };
     if is_file(source, "src/lib.rs") {
         return (Kind::Lib, Some("--lib".to_string()));
     }
     if is_file(source, "src/main.rs") {
-        // The bin name is the package name unless Cargo.toml sets another.
-        return match (package, krate) {
-            (Some(package), Some(krate)) if normalize(package) != normalize(krate) => (
-                Kind::Bin(Some(krate.to_string())),
-                Some(format!("--bin {krate}")),
-            ),
-            (Some(package), _) => (Kind::Bin(None), Some(format!("--bin {package}"))),
-            (None, Some(krate)) => (Kind::Bin(Some(krate.to_string())), None),
-            (None, None) => (Kind::Bin(None), None),
-        };
+        return bin(package);
     }
     let kinds = [
         ("src/bin/", "--bin"),
@@ -908,14 +920,22 @@ fn target_from_source(
         // Cargo.toml can give the target a name that is not the file name.
         // The crate name has '_' for '-', so keep the file name when they
         // match.
-        let name = match krate {
-            Some(krate) if normalize(krate) != normalize(from_source) => krate,
-            _ => from_source,
-        };
-        let selector = format!("{flag} {name}");
+        if let Some(krate) = krate
+            && normalize(krate) != normalize(from_source)
+        {
+            return from_crate(flag, krate);
+        }
+        let selector = format!("{flag} {from_source}");
         return (Kind::from_selector(&selector), Some(selector));
     }
-    (Kind::Other(source.to_string()), None)
+    // A lib or bin at a custom path, for example ripgrep's bin at
+    // "crates/core/main.rs".
+    let file = source.rsplit('/').next().unwrap_or(source);
+    match (unittests, file) {
+        (true, "lib.rs") => (Kind::Lib, Some("--lib".to_string())),
+        (true, "main.rs") => bin(package),
+        _ => (Kind::Other(source.to_string()), None),
+    }
 }
 
 /// Find cargo's rerun hint, for example "error: test failed, to rerun pass
@@ -1231,6 +1251,38 @@ error: test failed, to rerun pass `-p beta --test api`
     }
 
     #[test]
+    fn custom_paths_and_crate_names() {
+        // ripgrep: package "ripgrep", bin "rg" at crates/core/main.rs.
+        let header = Header::running(
+            "unittests crates/core/main.rs (target/debug/build/ripgrep/1/out/rg-1)",
+        );
+        assert_eq!(header.kind, Kind::Bin(Some("rg".to_string())));
+        assert_eq!(header.selector.as_deref(), Some("--bin rg"));
+        assert!(!header.main_bin);
+        let header =
+            Header::running("unittests lib/core.rs (target/debug/build/demo/1/out/demo-1)");
+        assert_eq!(header.kind, Kind::Other("lib/core.rs".to_string()));
+        let header =
+            Header::running("unittests crates/x/lib.rs (target/debug/build/demo/1/out/demo-1)");
+        assert_eq!(header.kind, Kind::Lib);
+        // An integration test at a custom path is not a bin.
+        let header = Header::running("it/main.rs (target/debug/build/demo/1/out/it-1)");
+        assert_eq!(header.kind, Kind::Other("it/main.rs".to_string()));
+        // A bin named "foo-cli" has the crate name "foo_cli", and cargo
+        // does not accept "--bin foo_cli". The real name is not known.
+        let header =
+            Header::running("unittests src/main.rs (target/debug/build/demo/1/out/foo_cli-1)");
+        assert_eq!(header.kind, Kind::Bin(Some("foo_cli".to_string())));
+        assert_eq!(header.selector, None);
+        let header = Header::running("tests/api.rs (target/debug/build/demo/1/out/my_api-1)");
+        assert_eq!(header.kind, Kind::Test("my_api".to_string()));
+        assert_eq!(header.selector, None);
+        // Without '_' the crate name is the target name.
+        let header = Header::running("tests/api.rs (target/debug/build/demo/1/out/contract-1)");
+        assert_eq!(header.selector.as_deref(), Some("--test contract"));
+    }
+
+    #[test]
     fn target_names() {
         let cases = [
             ("src/bin/tool.rs", "bin tool", Some("--bin tool")),
@@ -1240,7 +1292,7 @@ error: test failed, to rerun pass `-p beta --test api`
             ("lib/custom.rs", "lib/custom.rs", None),
         ];
         for (source, label, selector) in cases {
-            let (got_kind, got_selector) = target_from_source(source, Some("pkg"), None);
+            let (got_kind, got_selector) = target_from_source(source, Some("pkg"), None, false);
             assert_eq!(got_kind.to_string(), label);
             assert_eq!(got_selector.as_deref(), selector);
         }
@@ -1453,7 +1505,9 @@ error: doctest failed, to rerun pass `--doc`
         let header =
             Header::running("tests/smoke.rs (target/debug/build/demo/1/out/api_contract-1)");
         assert_eq!(header.kind.to_string(), "test api_contract");
-        assert_eq!(header.selector.as_deref(), Some("--test api_contract"));
+        // Cargo.toml can say "api_contract" or "api-contract", and cargo
+        // accepts only the real name.
+        assert_eq!(header.selector, None);
         // A file name with '-' keeps it, since the crate name has '_'.
         let header = Header::running("tests/my-api.rs (target/debug/build/demo/1/out/my_api-1)");
         assert_eq!(header.kind.to_string(), "test my-api");
