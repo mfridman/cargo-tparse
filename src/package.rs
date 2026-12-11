@@ -15,10 +15,23 @@
 //! A package with no lib tests and no src/main.rs can join the package before
 //! it. For example a package with only src/bin/*.rs, or with
 //! `[lib] test = false`.
+//!
+//! - A package has one src/main.rs bin, and its crate name is the package
+//!   name. So it is the same as the crate name of the lib, unless Cargo.toml
+//!   gives the lib another name.
+//! - Package and crate names are the same, but crate names have `_` for `-`.
+//! - Cargo gives the real package name in the rerun hint of a failed target.
+//!   It replaces the guess only when the two agree.
+//! - A doc target has the package of the lib with the same crate name.
+//!
+//! Package rows group targets by package, in the order of the first target
+//! of each. The status of a package is the worst status of its targets. Cargo
+//! runs one test binary at a time, so the time of a package is the sum of the
+//! times of its targets. A package has no name when cargo did not name it and
+//! there is no guess.
 
 use crate::parse::{Kind, Status, Target};
 
-/// Target kinds, in the order that cargo runs them in a package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Order {
     Lib,
@@ -41,26 +54,20 @@ impl Order {
     }
 }
 
-/// The targets of one package, in the order that cargo ran them.
 #[derive(Debug, Default)]
 struct Run {
     targets: Vec<usize>,
     last: Option<Order>,
     lib: Option<String>,
     main_bin: bool,
-    /// Crate name of the lib or of the bin from src/main.rs.
     guess: Option<String>,
 }
 
 impl Run {
-    /// The target is the first target of the next package.
     fn ends_before(&self, target: &Target) -> bool {
         match Order::of(target) {
             Some(Order::Lib) => true,
             Some(kind) if self.last.is_some_and(|last| kind < last) => true,
-            // A package has one src/main.rs bin. Its crate name is the
-            // package name, so it is the same as the crate name of the lib
-            // unless Cargo.toml gives the lib another name.
             Some(Order::Bin) if target.main_bin => {
                 let other_lib = match (&self.lib, &target.krate) {
                     (Some(lib), Some(krate)) => !same_name(lib, krate),
@@ -89,8 +96,6 @@ impl Run {
         }
     }
 
-    /// A package name from cargo, if it agrees with the guess. Cargo gives
-    /// it in the rerun hint of a failed target. Otherwise the guess.
     fn name(&self, targets: &[Target]) -> Option<String> {
         let mut known = self
             .targets
@@ -113,12 +118,10 @@ impl Run {
     }
 }
 
-/// Package and crate names are the same, but crate names have '_' for '-'.
 fn same_name(a: &str, b: &str) -> bool {
     a.replace('-', "_") == b.replace('-', "_")
 }
 
-/// Give a package name to each target that cargo did not name.
 pub fn name_unknown(targets: &mut [Target]) {
     let mut runs: Vec<Run> = Vec::new();
     for (index, target) in targets.iter().enumerate() {
@@ -141,7 +144,6 @@ pub fn name_unknown(targets: &mut [Target]) {
             }
         }
     }
-    // A doc target has the package of the lib with the same crate name.
     for index in 0..targets.len() {
         let doc = &targets[index];
         if !doc.is_doc() || doc.package_known || doc.krate.is_none() {
@@ -156,16 +158,13 @@ pub fn name_unknown(targets: &mut [Target]) {
     }
 }
 
-/// The targets of one package, for a package row.
 #[derive(Debug)]
 pub struct Package<'a> {
-    /// None when cargo did not name the package and there is no guess.
     pub name: Option<&'a str>,
     pub targets: Vec<&'a Target>,
 }
 
 impl Package<'_> {
-    /// The worst status of the targets.
     pub fn status(&self) -> Status {
         let statuses = || self.targets.iter().map(|t| t.status());
         if statuses().any(|s| s == Status::Abort) {
@@ -177,8 +176,6 @@ impl Package<'_> {
         }
     }
 
-    /// Cargo runs one test binary at a time, so the time of a package is the
-    /// sum of the times of its targets.
     pub fn elapsed(&self) -> Option<f64> {
         let times = self.targets.iter().filter_map(|t| t.elapsed());
         times.reduce(|total, time| total + time)
@@ -193,7 +190,6 @@ impl Package<'_> {
     }
 }
 
-/// Group targets by package, in the order of the first target of each.
 pub fn packages<'a>(targets: &[&'a Target]) -> Vec<Package<'a>> {
     let mut packages: Vec<Package<'a>> = Vec::new();
     for &target in targets {

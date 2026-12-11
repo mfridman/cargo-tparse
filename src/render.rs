@@ -1,5 +1,49 @@
 //! Render a report as text. The text can contain ANSI styles. The caller
 //! writes it through a stream that removes the styles when color is off.
+//!
+//! Failures:
+//!
+//! - A binary that failed with no failed test (for example a crash before
+//!   the first test) shows its output as the failure.
+//! - Output that no test result has (for example with --nocapture, or a
+//!   crash after a test failed) shows under "More from <target>".
+//! - A doc test rerun command has no --exact, because rustdoc then matches
+//!   no doc test. Rustdoc splits its filter on whitespace and runs the tests
+//!   that contain any of the words, so the full name selects every doc test
+//!   in the file. The filter is the one word that matches the fewest doc
+//!   tests of the target. On a tie, the item comes first, then the line,
+//!   then the path.
+//!
+//! Tables and slow tests:
+//!
+//! - Sort by name: by package name, then by target name. Sort by elapsed:
+//!   the slowest first, and rows with no time last. Both sorts are stable,
+//!   so rows with the same time stay sorted by name.
+//! - libtest gives the time of each test only with --report-time.
+//!   libtest-json always gives it.
+//! - --slow shows the N slowest passed tests of each package (zero shows
+//!   none), in the order of the package table. Tests with the same time keep
+//!   the order they ran in.
+//!
+//! Totals:
+//!
+//! - The test time is only libtest's time in each test binary. Build time
+//!   and total time show the rest.
+//! - Times are added with a fold, not `sum`: an empty f64 sum is -0.0,
+//!   which prints as "-0.00s".
+//! - The total time is the time from the start of cargo tparse to the end of
+//!   its input. A live run takes at least as long as its tests, so a smaller
+//!   total means saved output (for example "cat test.out | cargo tparse"),
+//!   and it does not show.
+//! - Durations look like cargo's: "29.84s", or "1m 14s" from one minute.
+//!
+//! Markdown:
+//!
+//! - Names are escaped, so a name like "__api__" shows as it is.
+//! - A code span uses a fence longer than the longest run of backticks in
+//!   the text. Escape sequences and control characters are removed first, so
+//!   a color code between two backticks cannot hide a run of backticks.
+//! - A code block uses a fence that no line of the text can close.
 
 use std::cmp::Ordering;
 use std::fmt::Write;
@@ -17,20 +61,15 @@ pub enum Format {
     Markdown,
 }
 
-/// What one row of the summary table shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Rows {
     Target,
     Package,
 }
 
-// Plain comments on the variants: clap would show doc comments as help for
-// each value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum Sort {
-    // By package name, then by target name.
     Name,
-    // The slowest first.
     Elapsed,
 }
 
@@ -39,11 +78,7 @@ pub struct Options {
     pub format: Format,
     pub rows: Rows,
     pub sort: Sort,
-    /// Show this many of the slowest passed tests of each package. Zero
-    /// shows none.
     pub slow: usize,
-    /// Seconds from the start of cargo tparse to the end of its input. Only
-    /// for live cargo output, not for saved output.
     pub total: Option<f64>,
 }
 
@@ -82,7 +117,6 @@ pub fn report(report: &Report, options: Options) -> String {
         render_table(&mut out, &table, options.format);
     }
     totals(&mut out, report, options.total);
-    // libtest gives the time of each test only with --report-time.
     let mut libtest = report
         .tests()
         .filter(|(target, _)| target.format == EventFormat::Libtest)
@@ -100,7 +134,6 @@ fn render_table(out: &mut String, table: &Table, format: Format) {
     }
 }
 
-/// One line for a target that finished, for --progress.
 pub fn progress_line(target: &Target) -> String {
     let status = status_cell(target.status());
     let failed = match target.count(Status::Fail) + target.count(Status::Abort) {
@@ -118,7 +151,6 @@ pub fn progress_line(target: &Target) -> String {
     )
 }
 
-/// A cargo status line, for --progress.
 pub fn status_line(line: &str) -> String {
     format!("{DIM}{line}{DIM:#}")
 }
@@ -158,8 +190,6 @@ fn failures(out: &mut String, report: &Report, format: Format) {
             );
         }
         if failed.is_empty() {
-            // The binary failed with no failed test, for example a crash
-            // before the first test.
             let mut body = match target.status() {
                 Status::Abort => "The test binary stopped before it finished.",
                 _ => "The test binary failed, but no test failed.",
@@ -184,8 +214,6 @@ fn failures(out: &mut String, report: &Report, format: Format) {
                 rerun.as_deref(),
             );
         } else {
-            // Output that no test result has, for example with --nocapture,
-            // and a crash after a test failed.
             let mut extra: Vec<String> = Vec::new();
             if let Some(reason) = &target.exit_reason
                 && target.count(Status::Abort) == 0
@@ -234,7 +262,6 @@ fn push_exit(body: &mut String, target: &Target) {
     }
 }
 
-/// One failure: a status line, the output, and a rerun command.
 fn block(
     out: &mut String,
     format: Format,
@@ -304,12 +331,10 @@ fn trim_blank_lines(lines: &[String]) -> &[String] {
     &lines[start..end]
 }
 
-/// The longest run of backticks in the text.
 fn longest_backtick_run(text: &str) -> usize {
     text.split(|c| c != '`').map(str::len).max().unwrap_or(0)
 }
 
-/// Escape text for Markdown, so a name like "__api__" shows as it is.
 fn markdown_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in ansi::printable(text).chars() {
@@ -321,9 +346,6 @@ fn markdown_escape(text: &str) -> String {
     out
 }
 
-/// A Markdown code span that shows the text as it is, even with backticks.
-/// Escape sequences and control characters are removed first: a color code
-/// between two backticks must not hide a run of backticks.
 fn code_span(text: &str) -> String {
     let text = &ansi::printable(text);
     let ticks = "`".repeat(longest_backtick_run(text) + 1);
@@ -335,14 +357,12 @@ fn code_span(text: &str) -> String {
     format!("{ticks}{pad}{text}{pad}{ticks}")
 }
 
-/// A Markdown code block that no line in the text can close.
 fn fenced(text: &str) -> String {
     let text = &ansi::printable(text);
     let fence = "`".repeat((longest_backtick_run(text) + 1).max(3));
     format!("{fence}text\n{text}\n{fence}")
 }
 
-/// Slowest first. A row with no time comes last.
 fn slowest_first(a: Option<f64>, b: Option<f64>) -> Ordering {
     let time = |t: Option<f64>| t.unwrap_or(f64::NEG_INFINITY);
     time(b).total_cmp(&time(a))
@@ -352,7 +372,6 @@ fn target_table(report: &Report, sort: Sort) -> Table {
     let mut targets: Vec<&Target> = report.targets.iter().filter(|t| !t.is_empty()).collect();
     targets.sort_by_cached_key(|&t| (package(t), t.kind.to_string()));
     if sort == Sort::Elapsed {
-        // A stable sort: rows with the same time stay sorted by name.
         targets.sort_by(|a, b| slowest_first(a.elapsed(), b.elapsed()));
     }
     let show_filtered = targets.iter().any(|t| t.filtered_out() > 0);
@@ -398,9 +417,6 @@ fn sorted_packages(report: &Report, sort: Sort) -> Vec<package::Package<'_>> {
     packages
 }
 
-/// The slowest passed tests of each package, the slowest first. Packages
-/// are in the same order as in the package table. It also returns the number
-/// of passed tests that have a time, shown or not.
 fn slow_table(report: &Report, sort: Sort, count: usize) -> (Table, usize) {
     let mut table = Table::new(&[
         ("Elapsed", Align::Right),
@@ -421,7 +437,6 @@ fn slow_table(report: &Report, sort: Sort, count: usize) -> (Table, usize) {
             .filter_map(|(target, test)| Some((target, test, test.elapsed?)))
             .collect();
         timed += tests.len();
-        // A stable sort: tests with the same time keep the order they ran in.
         tests.sort_by(|a, b| b.2.total_cmp(&a.2));
         for (target, test, elapsed) in tests.into_iter().take(count) {
             table.rows.push(vec![
@@ -470,11 +485,9 @@ fn package_table(report: &Report, sort: Sort) -> Table {
     table
 }
 
-/// The line with the totals, for example "3 passed, 1 failed, 0 skipped".
 fn totals(out: &mut String, report: &Report, total: Option<f64>) {
     let count = |status| report.tests().filter(|(_, t)| t.status == status).count();
     let failed = count(Status::Fail) + count(Status::Abort);
-    // fold, not sum: an empty f64 sum is -0.0, which prints as "-0.00s".
     let elapsed = report
         .targets
         .iter()
@@ -490,14 +503,10 @@ fn totals(out: &mut String, report: &Report, total: Option<f64>) {
         0 => String::new(),
         n => format!(", {n} did not run"),
     };
-    // The test time is only libtest's time in each test binary. Build time
-    // and total time show the rest.
     let mut times = Vec::new();
     if let Some(build) = report.build_time {
         times.push(format!("build {}", duration(build)));
     }
-    // A live run takes at least as long as its tests. Less means saved
-    // output, for example "cat test.out | cargo tparse".
     if let Some(total) = total.filter(|total| *total >= elapsed) {
         times.push(format!("total {}", duration(total)));
     }
@@ -514,7 +523,6 @@ fn totals(out: &mut String, report: &Report, total: Option<f64>) {
     );
 }
 
-/// Seconds as cargo shows them: "29.84s", or "1m 14s" from one minute.
 fn duration(seconds: f64) -> String {
     if seconds < 60.0 {
         return format!("{seconds:.2}s");
@@ -571,7 +579,6 @@ fn hints(out: &mut String, report: &Report, format: Format, no_times: bool) {
 }
 
 fn rerun_command(target: &Target, test: &Test) -> String {
-    // rustdoc matches no doc test with --exact.
     let (name, exact) = if target.is_doc() {
         (shell_quote(doc_filter(target, &test.name)), "")
     } else {
@@ -583,12 +590,6 @@ fn rerun_command(target: &Target, test: &Test) -> String {
     }
 }
 
-/// A filter that selects a doc test, for example "add" for
-/// "src/lib.rs - add (line 1)". Rustdoc splits its test arguments on
-/// whitespace and runs the tests that contain any of the words, so the full
-/// name selects every doc test in the file. The filter is the word that
-/// matches the fewest doc tests of the target. On a tie, the item comes
-/// first, then the line, then the path.
 fn doc_filter<'a>(target: &Target, name: &'a str) -> &'a str {
     let (path, rest) = name.split_once(" - ").unwrap_or(("", name));
     let words = rest.split_whitespace().chain(path.split_whitespace());
@@ -611,7 +612,6 @@ fn shell_quote(text: &str) -> String {
     }
 }
 
-/// The package and target, for example "alpha-core lib".
 fn place(target: &Target) -> String {
     match &target.package {
         Some(package) => format!("{package} {}", target.kind),
@@ -690,7 +690,6 @@ struct Table {
 }
 
 impl Table {
-    /// A table with a header and an alignment for each column.
     fn new(columns: &[(&str, Align)]) -> Self {
         Self {
             headers: columns.iter().map(|(h, _)| h.to_string()).collect(),
