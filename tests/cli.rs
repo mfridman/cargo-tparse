@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Output, Stdio};
 
 /// Run cargo-tparse with input on stdin.
@@ -470,6 +470,8 @@ fn totals_show_build_time_but_no_total_for_a_file() {
 #[test]
 fn totals_show_total_time_for_a_live_pipe() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cargo-tparse"))
+        .arg("--progress")
+        .env_remove("CLICOLOR_FORCE")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -478,10 +480,18 @@ fn totals_show_total_time_for_a_live_pipe() {
     stdin
         .write_all(fixture("workspace.txt").as_bytes())
         .unwrap();
+    // Wait for the first progress line: then cargo tparse has started its
+    // clock, so the time from here to the end of the input is part of the
+    // total. Without this wait, a slow process start makes the total less
+    // than the sleep.
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut text = String::new();
+    out.read_line(&mut text).unwrap();
     // The run goes on for a while after its last line.
     std::thread::sleep(std::time::Duration::from_millis(300));
     drop(stdin);
-    let text = stdout(&child.wait_with_output().unwrap());
+    out.read_to_string(&mut text).unwrap();
+    assert!(child.wait().is_ok());
     let (_, rest) = text.split_once("(build 0.00s, total ").expect(&text);
     let total: f64 = rest.split_once("s)").unwrap().0.parse().unwrap();
     assert!(total >= 0.3, "{text}");
