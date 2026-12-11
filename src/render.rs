@@ -203,7 +203,7 @@ fn more(out: &mut String, format: Format, place: &str, text: &str) {
 
 fn push_exit(body: &mut String, target: &Target) {
     if let Some(reason) = &target.exit_reason {
-        body.push_str(&format!("\nExit: {reason}"));
+        let _ = write!(body, "\nExit: {reason}");
     }
 }
 
@@ -258,8 +258,12 @@ fn block(
 }
 
 fn indented(out: &mut String, text: &str) {
-    for line in text.lines() {
-        let _ = writeln!(out, "{}", format!("    {line}").trim_end());
+    for line in text.lines().map(str::trim_end) {
+        if line.is_empty() {
+            out.push('\n');
+        } else {
+            let _ = writeln!(out, "    {line}");
+        }
     }
 }
 
@@ -448,9 +452,10 @@ fn totals(out: &mut String, report: &Report, total: Option<f64>) {
     if let Some(total) = total.filter(|total| *total >= elapsed) {
         times.push(format!("total {}", duration(total)));
     }
-    let times = match times.is_empty() {
-        true => String::new(),
-        false => format!(" ({})", times.join(", ")),
+    let times = if times.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", times.join(", "))
     };
     let _ = writeln!(
         out,

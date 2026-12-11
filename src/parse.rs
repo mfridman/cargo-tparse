@@ -587,11 +587,7 @@ impl Parser {
                 None
             }
             Event::Bench(_) => None,
-            Event::Report(_) => {
-                self.other_line(text);
-                None
-            }
-            Event::Other => {
+            Event::Report(_) | Event::Other => {
                 self.other_line(text);
                 None
             }
@@ -646,8 +642,8 @@ enum Event {
     Suite(SuiteEvent),
     Test(TestEvent),
     /// The time of all doc tests, at the end of rustdoc's output.
-    Report(#[allow(dead_code)] ReportEvent),
-    Bench(#[allow(dead_code)] BenchEvent),
+    Report(#[expect(dead_code)] ReportEvent),
+    Bench(#[expect(dead_code)] BenchEvent),
     #[serde(other)]
     Other,
 }
@@ -655,14 +651,14 @@ enum Event {
 // The fields make sure that a test's own JSON with the same "type" is not
 // taken as an event.
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
+#[expect(dead_code)]
 struct ReportEvent {
     total_time: f64,
     compilation_time: f64,
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
+#[expect(dead_code)]
 struct BenchEvent {
     name: String,
     median: f64,
@@ -720,16 +716,14 @@ struct TestEvent {
 /// It returns where the event starts, the event, and its text.
 fn find_event(line: &str) -> Option<(usize, Event, &str)> {
     let first = line.starts_with('{').then_some(0);
-    let starts = first
+    let mut starts = first
         .into_iter()
         .chain(line.match_indices(EVENT_START).map(|(i, _)| i));
-    starts
-        .filter_map(|start| {
-            let text = &line[start..];
-            let event = serde_json::from_str::<Event>(text).ok()?;
-            Some((start, event, text))
-        })
-        .next()
+    starts.find_map(|start| {
+        let text = &line[start..];
+        let event = serde_json::from_str::<Event>(text).ok()?;
+        Some((start, event, text))
+    })
 }
 
 #[derive(Debug)]
@@ -753,13 +747,13 @@ impl Header {
             None => (rest, None),
         };
         let (package, krate) = binary.map(binary_names).unwrap_or_default();
-        let (label, selector) = target_from_source(source, package.as_deref(), krate.as_deref());
         let source = source.replace('\\', "/");
+        let (label, selector) = target_from_source(&source, package.as_deref(), krate.as_deref());
         Self {
             package_known: package.is_some(),
             package,
             krate,
-            main_bin: source == "src/main.rs" || source.ends_with("/src/main.rs"),
+            main_bin: is_file(&source, "src/main.rs"),
             label,
             selector,
         }
@@ -805,17 +799,26 @@ fn binary_names(path: &str) -> (Option<String>, Option<String>) {
     (package, krate)
 }
 
+/// The source path is the file at `path` in a package, for example
+/// "src/lib.rs" or "crates/alpha/src/lib.rs".
+fn is_file(source: &str, path: &str) -> bool {
+    source
+        .strip_suffix(path)
+        .is_some_and(|dir| dir.is_empty() || dir.ends_with('/'))
+}
+
+/// The label and cargo selector of a target, from its source path with '/'
+/// separators.
 fn target_from_source(
     source: &str,
     package: Option<&str>,
     krate: Option<&str>,
 ) -> (String, Option<String>) {
     let normalize = |name: &str| name.replace('-', "_");
-    let source = source.replace('\\', "/");
-    if source == "src/lib.rs" || source.ends_with("/src/lib.rs") {
+    if is_file(source, "src/lib.rs") {
         return ("lib".to_string(), Some("--lib".to_string()));
     }
-    if source == "src/main.rs" || source.ends_with("/src/main.rs") {
+    if is_file(source, "src/main.rs") {
         // The bin name is the package name unless Cargo.toml sets another.
         return match (package, krate) {
             (Some(package), Some(krate)) if normalize(package) != normalize(krate) => {
@@ -851,7 +854,7 @@ fn target_from_source(
         };
         return (format!("{kind} {name}"), Some(format!("{flag} {name}")));
     }
-    (source, None)
+    (source.to_string(), None)
 }
 
 /// Find cargo's rerun hint, for example "error: test failed, to rerun pass
@@ -1121,6 +1124,18 @@ error: test failed, to rerun pass `-p beta --test api`
                 .iter()
                 .any(|l| l.contains("error[E0308]"))
         );
+    }
+
+    #[test]
+    fn package_files() {
+        assert!(is_file("src/lib.rs", "src/lib.rs"));
+        assert!(is_file("crates/alpha/src/lib.rs", "src/lib.rs"));
+        assert!(!is_file("crates/notsrc/lib.rs", "src/lib.rs"));
+        assert!(!is_file("xsrc/lib.rs", "src/lib.rs"));
+        let header =
+            Header::running(r"unittests crates\alpha\src\main.rs (target\debug\deps\alpha-1)");
+        assert!(header.main_bin);
+        assert_eq!(header.label, "bin alpha");
     }
 
     #[test]
